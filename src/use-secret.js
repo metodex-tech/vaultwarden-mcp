@@ -1,4 +1,5 @@
 import { approvalMode, getUseRule, matchAllowedUrl } from "./policy.js";
+import { createUseCounter } from "./use-counter.js";
 import { isValidSecretRef, VaultError } from "./vault.js";
 
 export const PLACEHOLDER = "{{secret}}";
@@ -103,8 +104,8 @@ export function createSecretUser({
   defaultApproval = "never",
   timeoutMs = 15_000,
   maxResponseBytes = 32 * 1024,
+  counter = createUseCounter(),
 } = {}) {
-  const uses = new Map();
 
   async function useSecret({ id, field, request } = {}, { approve } = {}) {
     const entry = { tool: "use_secret", id, field };
@@ -151,13 +152,11 @@ export function createSecretUser({
       }
     }
 
-    const key = `${id}\u0000${field}`;
-    if (rule.maxUses !== undefined) {
-      const max = Number(rule.maxUses);
-      if (!Number.isInteger(max) || max < 0 || (uses.get(key) ?? 0) >= max) {
-        record("exhausted");
-        throw new VaultError("grant_exhausted", "The use_secret grant for this field has no uses left.");
-      }
+    const limited = rule.maxUses !== undefined;
+    const max = Number(rule.maxUses);
+    if (limited && (!Number.isInteger(max) || max < 0)) {
+      record("exhausted");
+      throw new VaultError("grant_exhausted", "The use_secret grant for this field has no uses left.");
     }
 
     const httpRule = rule.http ?? {};
@@ -186,6 +185,23 @@ export function createSecretUser({
       throw new VaultError("invalid_request", `Put the ${PLACEHOLDER} placeholder in the URL, a header, or the body.`);
     }
 
+    // Reserve a use synchronously so concurrent calls cannot all pass the limit check
+    // while awaiting the vault or the approver. Released below if nothing is sent.
+    let reserved = false;
+    if (limited) {
+      try {
+        reserved = counter.reserve(id, field, max);
+      } catch (error) {
+        record(error instanceof VaultError ? error.code : "state_error");
+        throw error instanceof VaultError ? error : new VaultError("state_error", "The use_secret counter state could not be updated.");
+      }
+      if (!reserved) {
+        record("exhausted");
+        throw new VaultError("grant_exhausted", "The use_secret grant for this field has no uses left.");
+      }
+    }
+
+    let sent = false;
     try {
       const { value, name } = await vault.resolveSecret(id, field);
 
@@ -207,7 +223,7 @@ export function createSecretUser({
       );
       const body = req.body === undefined ? undefined : substitute(req.body, value);
 
-      uses.set(key, (uses.get(key) ?? 0) + 1);
+      sent = true;
       let response;
       try {
         response = await fetchImpl(finalUrl.href, {
@@ -242,6 +258,13 @@ export function createSecretUser({
       record("used", { status: response.status });
       return result;
     } catch (error) {
+      if (reserved && !sent) {
+        try {
+          counter.release(id, field);
+        } catch {
+          // Fail closed: a reservation that cannot be released only costs one use.
+        }
+      }
       record(error instanceof VaultError ? error.code : "error");
       if (error instanceof VaultError) throw error;
       throw new VaultError("request_failed", "The use_secret request failed.");

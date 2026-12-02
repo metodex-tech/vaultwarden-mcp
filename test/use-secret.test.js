@@ -117,3 +117,42 @@ test("does not leak the secret through a failing fetch error", async () => {
     (error) => error.code === "request_failed" && !error.message.includes("s3cr3t"),
   );
 });
+
+test("reserves maxUses slots atomically under concurrent calls", async () => {
+  const calls = [];
+  const slow = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const user = createSecretUser({
+    vault: { resolveSecret: async () => { await slow(); return { value: SECRET, name: "API key" }; } },
+    loadPolicy: async () => ({ items: {}, use: { [ID]: { password: { ...baseRule, maxUses: 3, approval: "always" } } } }),
+    fetchImpl: async (url) => { calls.push(url); return new Response("ok"); },
+  });
+  const approve = async () => { await slow(); return true; };
+  const results = await Promise.allSettled(
+    Array.from({ length: 8 }, () => user.useSecret({ id: ID, field: "password", request: request() }, { approve })),
+  );
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
+  assert.ok(results.filter((r) => r.status === "rejected").every((r) => r.reason.code === "grant_exhausted"));
+  assert.equal(calls.length, 3);
+});
+
+test("releases the reserved use when approval is rejected or nothing is sent", async () => {
+  let allow = false;
+  let failVault = true;
+  const user = createSecretUser({
+    vault: {
+      resolveSecret: async () => {
+        if (failVault) throw new VaultError("vault_locked", "locked");
+        return { value: SECRET, name: "API key" };
+      },
+    },
+    loadPolicy: async () => ({ items: {}, use: { [ID]: { password: { ...baseRule, maxUses: 1, approval: "always" } } } }),
+    fetchImpl: async () => new Response("ok"),
+  });
+  const approve = async () => allow;
+  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "vault_locked" });
+  failVault = false;
+  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "approval_rejected" });
+  allow = true;
+  await user.useSecret({ id: ID, field: "password", request: request() }, { approve });
+  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "grant_exhausted" });
+});
