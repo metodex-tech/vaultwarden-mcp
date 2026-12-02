@@ -99,7 +99,7 @@ which produces `"command": "ssh", "args": ["-T", "-o", "BatchMode=yes", "mcp@vau
 Notes:
 
 - stderr of the server carries only audit lines; stdout is the MCP channel.
-- One SSH connection = one server process; `use_secret` `maxUses` counters are per process and therefore reset per connection. Use `expiresAt` or approval for hard limits.
+- One SSH connection = one server process. To make `use_secret` `maxUses` counters survive across connections, mount a writable directory and set `VW_STATE_DIR` in the container (e.g. `-e VW_STATE_DIR=/data/state` on `docker run`, or `docker exec -i -e VW_STATE_DIR=/data/state …` in the forced command). Concurrent connections share the file under a lock. Without it, counters reset per connection.
 - `/app/src/server.js` is a stable entry point and will be kept.
 
 ## HTTP with docker compose

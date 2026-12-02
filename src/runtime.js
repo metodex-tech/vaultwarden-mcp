@@ -1,5 +1,7 @@
+import { join } from "node:path";
 import { createAuditSink } from "./audit.js";
 import { createPolicyLoader } from "./policy.js";
+import { createUseCounter } from "./use-counter.js";
 import { createSecretUser } from "./use-secret.js";
 import { createCliRunner, createVaultService } from "./vault.js";
 
@@ -12,6 +14,7 @@ export function createRuntime(config, {
   sessionFile = config.sessionFile,
   appDataDir,
   auditContext = {},
+  stateFile = config.stateDir ? join(config.stateDir, "use-counts.json") : undefined,
   fetchImpl,
 } = {}) {
   const audit = createAuditSink({ file: config.auditLog, context: auditContext });
@@ -27,6 +30,7 @@ export function createRuntime(config, {
     loadPolicy,
     audit,
     defaultApproval: config.approval,
+    counter: createUseCounter({ file: stateFile }),
     ...(fetchImpl ? { fetchImpl } : {}),
   });
   return { vault, secretUser, audit };

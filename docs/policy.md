@@ -94,7 +94,17 @@ Then the request is sent with redirects **not** followed (a `3xx` is returned wi
 ### Limits
 
 - `expiresAt` — absolute expiry; use it for temporary grants.
-- `maxUses` — counted **in memory per server process**. A restart (or, in SSH-stdio mode, a new connection) resets the counter. Combine with `expiresAt` or approval when you need a hard limit. Persistent counters are on the roadmap.
+- `maxUses` — a use is reserved atomically before the vault lookup and approval, so parallel calls cannot exceed the limit. The reservation is given back if the call fails before the request is sent (vault error, approval rejected, destination check); once the request has been sent, the use counts even if it fails.
+
+### Use counters
+
+By default counters are kept **in memory per server process**: a restart (or, in SSH-stdio mode, a new connection) resets them. Set `VW_STATE_DIR` to persist them:
+
+- Single vault: `$VW_STATE_DIR/use-counts.json`. Multi-user HTTP mode: `$VW_STATE_DIR/users/<user>/use-counts.json`.
+- Every check-and-reserve re-reads the file under a lock (`use-counts.json.lock`), and writes go to a temp file followed by an atomic rename, so several processes (e.g. parallel SSH connections) share one limit.
+- The file holds only item IDs, field names and counts — no secret values. It is created with mode `0600`.
+- A corrupt or unreadable file fails closed (`state_error`), it is never silently reset.
+- To reset a grant, edit or delete its entry in the file (or give the grant a new `maxUses`). Counters are keyed by item ID and field, not by the rule, so raising `maxUses` keeps the uses already spent.
 
 ## Approval
 
@@ -114,6 +124,7 @@ If approval is required and the client does not support elicitation, or the user
 |---|---|
 | `not_allowed` | No grant, or method/URL not allowed |
 | `grant_expired`, `grant_exhausted` | `expiresAt` passed / `maxUses` used up |
+| `state_error` | `VW_STATE_DIR` counter file could not be read or written |
 | `approval_rejected` | Approval required and not given |
 | `invalid_request` | Bad id/field/request, or missing `{{secret}}` |
 | `policy_error` | Policy file unreadable or invalid |

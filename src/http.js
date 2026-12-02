@@ -157,6 +157,9 @@ export async function startHttp(config = loadConfig(), { log = (line) => process
         sessionFile: join(dir, "session"),
         appDataDir: join(dir, "bw"),
         auditContext: { user: userKey },
+        stateFile: config.stateDir
+          ? join(config.stateDir, "users", userDirName(userKey), "use-counts.json")
+          : undefined,
         fetchImpl,
       });
     } else {

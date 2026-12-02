@@ -43,6 +43,7 @@ export function loadConfig(env = process.env) {
     policyPath: env.VW_POLICY || env.VW_ALLOWLIST || "/policy/allowlist.json",
     sessionFile: defaultSessionFile(env),
     auditLog: env.VW_AUDIT_LOG || undefined,
+    stateDir: env.VW_STATE_DIR || undefined,
     approval,
     http: {
       host: env.VW_HTTP_HOST || "127.0.0.1",

@@ -293,6 +293,7 @@ All configuration is via environment variables (see [.env.example](.env.example)
 | `BW_CLI_PATH` | `bw` | Path to the Bitwarden CLI |
 | `VW_APPROVAL` | `never` | Default approval mode (`never` / `always`) |
 | `VW_AUDIT_LOG` | — | Also append audit JSON lines (always written to stderr) to this file |
+| `VW_STATE_DIR` | — | Persist `use_secret` `maxUses` counters in `use-counts.json` here (shared by all processes; per user under `users/` in multi-user mode). Without it, counters live in memory |
 | `VW_TRANSPORT` | `stdio` | `http` is equivalent to `serve --http` |
 | `VW_HTTP_HOST` / `VW_HTTP_PORT` | `127.0.0.1` / `3000` | HTTP listen address |
 | `VW_PUBLIC_URL` | — | External base URL, e.g. `https://vault-mcp.example.com` (required for OIDC) |
@@ -325,7 +326,7 @@ All configuration is via environment variables (see [.env.example](.env.example)
 - A field you allow for `get_secret` **is** disclosed to the model and the client provider. Use `use_secret` when possible.
 - An allowed API can still be misused within its scope (e.g. `POST` to an allowed endpoint). Scope URL prefixes and methods tightly.
 - Masking can't catch every transformation (hashes, partial echoes, encrypted forms).
-- `maxUses` counters are in memory: they reset when the server process restarts (in SSH-stdio mode, per connection).
+- Without `VW_STATE_DIR`, `maxUses` counters are in memory and reset when the server process restarts (in SSH-stdio mode, per connection). Set `VW_STATE_DIR` to persist them.
 - Whoever controls the host running the server and its session key controls the allowed secrets.
 - Approval relies on the MCP client implementing elicitation honestly.
 
@@ -349,7 +350,7 @@ They are complementary: use Bitwarden's server for vault administration, this on
 
 - [ ] Telegram / webhook approval channel (for clients without elicitation)
 - [ ] `use_secret` for local commands (inject into env of an allowlisted command)
-- [ ] Persistent use counters
+- [x] Persistent use counters (`VW_STATE_DIR`)
 - [ ] Additional unlock providers: Bitwarden Secrets Manager, TPM-sealed session key
 - [ ] Publish to npm, GHCR and the MCP Registry
 

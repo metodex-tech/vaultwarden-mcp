@@ -18,6 +18,7 @@ services:
       VW_POLICY: /data/policy.json
       VW_SESSION_FILE: /data/session
       VW_AUDIT_LOG: /data/audit.log
+      VW_STATE_DIR: /data/state
       BITWARDENCLI_APPDATA_DIR: /data/bw
     volumes:
       - ./data:/data

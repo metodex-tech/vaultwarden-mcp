@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `vaultwarden-mcp` CLI: `serve`, `init` (data dir + deny-all policy + login steps) and `config <client>` snippets for Copilot, Claude Desktop, Claude Code, Cursor, VS Code, Codex and generic clients (npx, docker, ssh, http).
 - Session key from `VW_SESSION_FILE` or systemd credential `bw-session`, re-read on every call.
 - Optional audit file `VW_AUDIT_LOG`.
+- Optional persistent `maxUses` counters (`VW_STATE_DIR`): shared across processes under a file lock, atomic writes, per user in multi-user mode.
 - npm package metadata, `server.json` for the MCP Registry, multi-arch Docker image, `docker-compose.yml`, CI and release workflows.
 - Documentation: README (EN/RU), deployment, policy and OIDC guides, security policy, contributing guide.
 
@@ -22,6 +23,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Policy file format extended with `approval` and `use`; existing `{"items": …}` allowlists keep working unchanged.
 - License: MIT.
+
+### Fixed
+
+- `maxUses` race: concurrent `use_secret` calls could exceed the limit; a use is now reserved synchronously and released if nothing is sent.
+- CLI fatal errors always show the error message (stack only with `VW_DEBUG`); `EADDRINUSE` and other listen errors explain how to pick another port (`VW_HTTP_PORT`).
 
 ### Compatibility
 
