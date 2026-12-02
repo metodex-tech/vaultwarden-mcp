@@ -116,7 +116,16 @@ Precedence, most specific first:
 2. `approval.get_secret` / `approval.use_secret`
 3. `VW_APPROVAL` environment variable (default `never`)
 
-If approval is required and the client does not support elicitation, or the user declines or cancels, the call fails with `approval_rejected`. Approval happens after policy checks and after the vault lookup, so the user is never asked about requests the policy would reject.
+The prompt has one required choice, **Decision**: `Approve once` or `Deny`, with no default. The request is approved only if the user picks `Approve once` **and** presses Accept. Everything else is a refusal:
+
+| What happened | Error / audit result |
+|---|---|
+| User chose `Deny`, pressed Decline or Cancel, or sent an incomplete answer | `approval_declined` |
+| Client has no elicitation support, the prompt timed out (120 s), or the client failed | `approval_unavailable` |
+
+Approval happens after policy checks and after the vault lookup, so the user is never asked about requests the policy would reject.
+
+> **Autopilot / unattended modes.** Agent clients running without a human (for example, autopilot modes) usually cancel elicitation requests automatically. In those modes `approval: "always"` effectively blocks the secret: every call fails with `approval_declined`. That is intended, because nobody approved it. If an unattended agent needs a secret, grant it through a narrow `use` rule with `allowedUrls`, `maxUses` and `expiresAt` instead of approval.
 
 ## Error codes
 
@@ -125,7 +134,8 @@ If approval is required and the client does not support elicitation, or the user
 | `not_allowed` | No grant, or method/URL not allowed |
 | `grant_expired`, `grant_exhausted` | `expiresAt` passed / `maxUses` used up |
 | `state_error` | `VW_STATE_DIR` counter file could not be read or written |
-| `approval_rejected` | Approval required and not given |
+| `approval_declined` | Approval required; the user denied, declined or cancelled |
+| `approval_unavailable` | Approval required, but the client could not ask (no elicitation, timeout, error) |
 | `invalid_request` | Bad id/field/request, or missing `{{secret}}` |
 | `policy_error` | Policy file unreadable or invalid |
 | `vault_locked`, `not_found` … | Vault-side errors |

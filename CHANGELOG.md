@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - `maxUses` race: concurrent `use_secret` calls could exceed the limit; a use is now reserved synchronously and released if nothing is sent.
 - CLI fatal errors always show the error message (stack only with `VW_DEBUG`); `EADDRINUSE` and other listen errors explain how to pick another port (`VW_HTTP_PORT`).
+- Approval prompt: the easy-to-miss `approve` checkbox (default `false`) is replaced by a required `decision` choice (`Approve once` / `Deny`, no default) with a hint in the message. Refusals now say why: `approval_declined` (deny/decline/cancel) or `approval_unavailable` (no elicitation, timeout, client error), in both the tool error and the audit log. These replace `approval_rejected`.
 
 ### Compatibility
 

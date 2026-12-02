@@ -76,13 +76,26 @@ test("enforces maxUses and expiresAt", async () => {
 
 test("requires approval when configured and fails closed without an approver", async () => {
   const { user, calls, auditLog } = setup({ ...baseRule, approval: "always" });
-  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }), { code: "approval_rejected" });
+  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }), { code: "approval_unavailable" });
+  assert.equal(auditLog.at(-1).result, "approval_unavailable");
+  await assert.rejects(
+    user.useSecret({ id: ID, field: "password", request: request() }, { approve: async () => ({ approved: false, reason: "unavailable" }) }),
+    { code: "approval_unavailable" },
+  );
+  await assert.rejects(
+    user.useSecret({ id: ID, field: "password", request: request() }, { approve: async () => { throw new Error("timeout"); } }),
+    { code: "approval_unavailable" },
+  );
   await assert.rejects(
     user.useSecret({ id: ID, field: "password", request: request() }, { approve: async () => false }),
-    { code: "approval_rejected" },
+    { code: "approval_declined" },
+  );
+  await assert.rejects(
+    user.useSecret({ id: ID, field: "password", request: request() }, { approve: async () => ({ approved: false, reason: "declined" }) }),
+    { code: "approval_declined" },
   );
   assert.equal(calls.length, 0);
-  assert.equal(auditLog.at(-1).result, "approval_rejected");
+  assert.equal(auditLog.at(-1).result, "approval_declined");
 
   let asked;
   const ok = await user.useSecret({ id: ID, field: "password", request: request() }, {
@@ -151,7 +164,7 @@ test("releases the reserved use when approval is rejected or nothing is sent", a
   const approve = async () => allow;
   await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "vault_locked" });
   failVault = false;
-  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "approval_rejected" });
+  await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "approval_declined" });
   allow = true;
   await user.useSecret({ id: ID, field: "password", request: request() }, { approve });
   await assert.rejects(user.useSecret({ id: ID, field: "password", request: request() }, { approve }), { code: "grant_exhausted" });

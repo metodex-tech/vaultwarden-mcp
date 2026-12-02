@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { VERSION } from "./config.js";
 import { HTTP_METHODS, PLACEHOLDER } from "./use-secret.js";
@@ -23,32 +24,45 @@ function describeRequest(request) {
 }
 
 /**
- * Human-in-the-loop approval through MCP elicitation. Fails closed: if the client
- * cannot show a prompt, or the user declines/cancels/times out, the answer is "no".
+ * Human-in-the-loop approval through MCP elicitation. Fails closed: only an accepted
+ * form with decision "approve" counts as approval. Returns { approved, reason } where
+ * reason is "declined" (decline/cancel/deny) or "unavailable" (no elicitation, timeout, error).
  */
 export function createElicitationApprover(server, extra) {
   return async (request) => {
-    if (!server.server.getClientCapabilities()?.elicitation) return false;
+    if (!server.server.getClientCapabilities()?.elicitation) return { approved: false, reason: "unavailable" };
+    let result;
     try {
-      const result = await server.server.elicitInput({
-        message: `An AI agent wants to use a vault secret.\n\n${describeRequest(request)}\n\nThe secret value is never shown to the agent.`,
+      result = await server.server.elicitInput({
+        message: [
+          "An AI agent wants to use a vault secret.",
+          "",
+          describeRequest(request),
+          "",
+          "The secret value is never shown to the agent.",
+          "To allow it, choose \"Approve once\" and press Accept.",
+        ].join("\n"),
         requestedSchema: {
           type: "object",
           properties: {
-            approve: {
-              type: "boolean",
-              title: "Approve this request",
-              description: "Allow this single use of the secret.",
-              default: false,
+            decision: {
+              type: "string",
+              title: "Decision",
+              description: "Approve once allows this single use of the secret.",
+              enum: ["approve", "deny"],
+              enumNames: ["Approve once", "Deny"],
             },
           },
-          required: ["approve"],
+          required: ["decision"],
         },
       }, { relatedRequestId: extra?.requestId, timeout: APPROVAL_TIMEOUT_MS });
-      return result?.action === "accept" && result.content?.approve === true;
-    } catch {
-      return false;
+    } catch (error) {
+      // An answer that does not match the schema is still an answer from the user, not a transport failure.
+      if (error?.code === ErrorCode.InvalidParams) return { approved: false, reason: "declined" };
+      return { approved: false, reason: "unavailable" };
     }
+    const approved = result?.action === "accept" && result.content?.decision === "approve";
+    return approved ? { approved: true } : { approved: false, reason: "declined" };
   };
 }
 

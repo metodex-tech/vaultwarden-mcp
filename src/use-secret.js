@@ -1,6 +1,6 @@
 import { approvalMode, getUseRule, matchAllowedUrl } from "./policy.js";
 import { createUseCounter } from "./use-counter.js";
-import { isValidSecretRef, VaultError } from "./vault.js";
+import { isValidSecretRef, requireApproval, VaultError } from "./vault.js";
 
 export const PLACEHOLDER = "{{secret}}";
 export const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
@@ -206,12 +206,7 @@ export function createSecretUser({
       const { value, name } = await vault.resolveSecret(id, field);
 
       if (approvalMode(policy, "use_secret", rule, defaultApproval) === "always") {
-        const approved = typeof approve === "function"
-          ? await approve({ tool: "use_secret", id, field, itemName: name, method: req.method, url: `${templateUrl.origin}${templateUrl.pathname}` })
-          : false;
-        if (!approved) {
-          throw new VaultError("approval_rejected", "The request was not approved by the user.");
-        }
+        await requireApproval(approve, { tool: "use_secret", id, field, itemName: name, method: req.method, url: `${templateUrl.origin}${templateUrl.pathname}` });
       }
 
       const finalUrl = new URL(substitute(req.url, encodeURIComponent(value)));

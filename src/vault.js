@@ -21,6 +21,32 @@ export class VaultError extends Error {
   }
 }
 
+/**
+ * Ask the approver and throw unless the human explicitly approved.
+ * Approvers return true, false (declined), or { approved, reason: "declined" | "unavailable" }.
+ * A missing or failing approver counts as "unavailable". Fails closed.
+ */
+export async function requireApproval(approve, details) {
+  let result;
+  if (typeof approve === "function") {
+    try {
+      result = await approve(details);
+    } catch {
+      result = { approved: false, reason: "unavailable" };
+    }
+  } else {
+    result = { approved: false, reason: "unavailable" };
+  }
+  if (result === true || (result && typeof result === "object" && result.approved === true)) return;
+  if (result && typeof result === "object" && result.reason === "unavailable") {
+    throw new VaultError(
+      "approval_unavailable",
+      "This request needs human approval, but the client could not ask for it (no elicitation support, timeout, or error). Use a client with MCP elicitation support in an interactive mode.",
+    );
+  }
+  throw new VaultError("approval_declined", "The user declined or cancelled the approval request.");
+}
+
 export function runCli(args, {
   executable = process.env.BW_CLI_PATH || "bw",
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -245,12 +271,7 @@ export function createVaultService(runCommand = runCli, {
         const { value, name } = await resolveSecret(id, field);
         const mode = approvalMode(allowlist, "get_secret", undefined, defaultApproval);
         if (mode === "always") {
-          const approved = typeof approve === "function"
-            ? await approve({ tool: "get_secret", id, field, itemName: name })
-            : false;
-          if (!approved) {
-            throw new VaultError("approval_rejected", "The request was not approved by the user.");
-          }
+          await requireApproval(approve, { tool: "get_secret", id, field, itemName: name });
         }
         record("granted");
         return { id, field, value };
