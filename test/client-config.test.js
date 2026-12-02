@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { homedir } from "node:os";
+import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, renderClientConfig } from "../src/client-config.js";
+
+test("every client renders stdio and http configs", () => {
+  const stdio = launchSpec({ launch: "npx", dataDir: "/data" });
+  const http = launchSpec({ launch: "http", url: "https://vault-mcp.example.com/mcp" });
+  for (const client of CLIENTS) {
+    for (const spec of [stdio, http]) {
+      const { text, format } = renderClientConfig(client, spec);
+      assert.ok(text.length > 0);
+      if (format === "json") JSON.parse(text);
+    }
+  }
+});
+
+test("client-specific shapes", () => {
+  const ssh = launchSpec({ launch: "ssh", sshTarget: "mcp@vault.example.com" });
+  const copilot = JSON.parse(renderClientConfig("copilot", ssh).text).mcpServers.vaultwarden;
+  assert.deepEqual(copilot, { type: "local", command: "ssh", args: ["-T", "-o", "BatchMode=yes", "mcp@vault.example.com"], tools: ["*"] });
+
+  const http = launchSpec({ launch: "http", url: "https://vault-mcp.example.com/mcp" });
+  const vscode = JSON.parse(renderClientConfig("vscode", http).text).servers.vaultwarden;
+  assert.equal(vscode.type, "http");
+  assert.equal(vscode.headers.Authorization, "Bearer <VW_HTTP_TOKEN>");
+
+  const oauth = launchSpec({ launch: "http", url: "https://vault-mcp.example.com/mcp", auth: "oauth" });
+  const desktop = JSON.parse(renderClientConfig("claude-desktop", oauth).text).mcpServers.vaultwarden;
+  assert.deepEqual(desktop.args, ["-y", "mcp-remote", "https://vault-mcp.example.com/mcp"]);
+
+  assert.match(renderClientConfig("codex", http).text, /bearer_token_env_var = "VW_HTTP_TOKEN"/);
+});
+
+test("missing launch parameters and unknown clients are errors", () => {
+  assert.throws(() => launchSpec({ launch: "ssh" }), /--ssh-target/);
+  assert.throws(() => launchSpec({ launch: "http" }), /--url/);
+  assert.throws(() => renderClientConfig("nope", launchSpec()), /Unknown client/);
+});
+
+test("default data dir is a portable placeholder, not the local HOME", () => {
+  const npx = launchSpec();
+  assert.equal(npx.env.VW_POLICY, `${DATA_DIR_PLACEHOLDER}/policy.json`);
+  assert.equal(npx.env.BITWARDENCLI_APPDATA_DIR, `${DATA_DIR_PLACEHOLDER}/bw`);
+  const docker = launchSpec({ launch: "docker" });
+  assert.ok(docker.args.includes(`${DATA_DIR_PLACEHOLDER}:/data`));
+  for (const spec of [npx, docker]) {
+    assert.ok(!renderClientConfig("claude-desktop", spec).text.includes(homedir()));
+  }
+});

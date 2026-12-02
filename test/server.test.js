@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -67,13 +67,14 @@ test("stdio MCP exposes status, metadata, and allowlisted secret tools", async (
     capabilities: {},
     clientInfo: { name: "local-test", version: "1.0.0" },
   });
-  assert.equal(initialized.serverInfo.name, "vaultwarden-readonly");
+  assert.equal(initialized.serverInfo.name, "vaultwarden-mcp");
   send({ jsonrpc: "2.0", method: "notifications/initialized" });
 
   const tools = await request(2, "tools/list");
   assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [
     "get_secret",
     "list_item_metadata",
+    "use_secret",
     "vault_status",
   ]);
 

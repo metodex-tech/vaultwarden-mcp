@@ -48,7 +48,7 @@ try {
     capabilities: {},
     clientInfo: { name: "local-smoke-test", version: "1.0.0" },
   });
-  if (initialized.error || initialized.result?.serverInfo?.name !== "vaultwarden-readonly") {
+  if (initialized.error || initialized.result?.serverInfo?.name !== "vaultwarden-mcp") {
     throw new Error("MCP server initialization failed.");
   }
 

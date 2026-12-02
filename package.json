@@ -1,15 +1,60 @@
 {
-  "name": "vaultwarden-mcp-poc",
-  "version": "0.1.0",
-  "private": true,
+  "name": "vaultwarden-mcp",
+  "version": "0.3.0",
+  "description": "Security-first MCP server for Bitwarden/Vaultwarden: allowlisted secrets, use-without-reveal, human approval, audit. Works with any MCP client over stdio or HTTP.",
   "type": "module",
-  "description": "Read-only local MCP bridge for Bitwarden/Vaultwarden item metadata",
+  "license": "MIT",
+  "author": "metodex-tech",
+  "mcpName": "io.github.metodex-tech/vaultwarden-mcp",
+  "homepage": "https://github.com/metodex-tech/vaultwarden-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/metodex-tech/vaultwarden-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/metodex-tech/vaultwarden-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "bitwarden",
+    "vaultwarden",
+    "secrets",
+    "password-manager",
+    "ai",
+    "llm",
+    "claude",
+    "copilot"
+  ],
+  "bin": {
+    "vaultwarden-mcp": "src/cli.js"
+  },
+  "main": "src/server.js",
+  "files": [
+    "src",
+    "README.md",
+    "README.ru.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "start": "node src/server.js",
-    "test": "node --test"
+    "start": "node src/cli.js serve",
+    "start:http": "node src/cli.js serve --http",
+    "test": "node --test",
+    "lint": "eslint .",
+    "smoke": "node scripts/mcp-smoke.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "jose": "^6.2.19",
     "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
   }
 }
