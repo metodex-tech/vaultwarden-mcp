@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { CLIENTS, DEFAULT_DATA_DIR, DEFAULT_IMAGE, LAUNCH_MODES, launchSpec, renderClientConfig } from "./client-config.js";
+import { ConfigError, loadConfig, VERSION } from "./config.js";
+import { runCli } from "./vault.js";
+
+const HELP = `vaultwarden-mcp ${VERSION} — MCP server for Vaultwarden/Bitwarden with policy-gated secret access
+
+Usage:
+  vaultwarden-mcp [serve]                 Run the MCP server over stdio (default)
+  vaultwarden-mcp serve --http            Run the Streamable HTTP server (VW_HTTP_HOST/VW_HTTP_PORT)
+  vaultwarden-mcp init [--data-dir DIR]   Prepare a local data dir and print the login/unlock steps
+  vaultwarden-mcp config <client> [options]
+                                          Print a ready-to-paste config snippet
+  vaultwarden-mcp --version | help
+
+config clients: ${CLIENTS.join(", ")}
+config options:
+  --launch <${LAUNCH_MODES.join("|")}>   How the client starts/reaches the server (default: npx)
+  --data-dir DIR       Local data dir for npx/docker launch (default: ${DEFAULT_DATA_DIR})
+  --image IMAGE        Docker image (default: ${DEFAULT_IMAGE})
+  --ssh-target TARGET  user@host for --launch ssh (server uses an authorized_keys forced command)
+  --url URL            MCP endpoint for --launch http, e.g. https://vault-mcp.example.com/mcp
+  --auth <token|oauth> HTTP auth: static bearer token header, or let the client do OAuth (default: token)
+  --name NAME          Server name in the client config (default: vaultwarden)
+
+Configuration is via environment variables; see https://github.com/metodex-tech/vaultwarden-mcp#configuration
+`;
+
+const STARTER_POLICY = {
+  $comment: "Default deny. Add items by id (see list_item_metadata). See docs/policy.md.",
+  approval: { get_secret: "never", use_secret: "never" },
+  items: {},
+};
+
+async function commandInit(argv) {
+  const { values } = parseArgs({ args: argv, options: { "data-dir": { type: "string" } } });
+  const dataDir = values["data-dir"] ?? DEFAULT_DATA_DIR;
+  const out = (line = "") => process.stdout.write(`${line}\n`);
+
+  mkdirSync(join(dataDir, "bw"), { recursive: true, mode: 0o700 });
+  const policyPath = join(dataDir, "policy.json");
+  if (existsSync(policyPath)) {
+    out(`✓ Policy exists: ${policyPath}`);
+  } else {
+    writeFileSync(policyPath, `${JSON.stringify(STARTER_POLICY, null, 2)}\n`, { mode: 0o600 });
+    out(`✓ Wrote starter policy (deny-all): ${policyPath}`);
+  }
+
+  const env = { ...process.env, BITWARDENCLI_APPDATA_DIR: join(dataDir, "bw") };
+  let bwStatus;
+  try {
+    const version = await runCli(["--version"], { executable: process.env.BW_CLI_PATH || "bw", env, timeoutMs: 20_000 });
+    out(`✓ Bitwarden CLI ${version.trim()}`);
+    const raw = await runCli(["status"], { executable: process.env.BW_CLI_PATH || "bw", env, timeoutMs: 20_000 });
+    bwStatus = JSON.parse(raw)?.status;
+  } catch {
+    out("✗ Bitwarden CLI (bw) not found. Install it: npm install -g @bitwarden/cli  (or use the Docker image)");
+  }
+  if (bwStatus) out(`✓ Vault status: ${bwStatus}`);
+
+  const sessionFile = join(dataDir, "session");
+  const prefix = process.platform === "win32"
+    ? `$env:BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}"; `
+    : `BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}" `;
+  out();
+  out("Next steps:");
+  if (bwStatus !== "unlocked" && bwStatus !== "locked") {
+    out(`  1. Point bw at your server:   ${prefix}bw config server https://vault.example.com`);
+    out(`  2. Log in with an API key:    ${prefix}bw login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);
+  }
+  out(`  3. Unlock and store session:  ${prefix}bw unlock --raw > "${sessionFile}"`);
+  if (process.platform !== "win32") out(`                                chmod 600 "${sessionFile}"`);
+  out(`  4. Allow items in ${policyPath} (see docs/policy.md)`);
+  out("  5. Print a client config:     vaultwarden-mcp config copilot   (or claude-desktop, cursor, vscode, ...)");
+}
+
+function commandConfig(argv) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      launch: { type: "string", default: "npx" },
+      "data-dir": { type: "string" },
+      image: { type: "string" },
+      "ssh-target": { type: "string" },
+      url: { type: "string" },
+      auth: { type: "string", default: "token" },
+      name: { type: "string", default: "vaultwarden" },
+    },
+  });
+  const client = positionals[0];
+  if (!client) throw new ConfigError(`Choose a client: ${CLIENTS.join(", ")}`);
+  if (!["token", "oauth"].includes(values.auth)) throw new ConfigError("--auth must be token or oauth.");
+  const spec = launchSpec({
+    launch: values.launch,
+    dataDir: values["data-dir"] ?? DEFAULT_DATA_DIR,
+    image: values.image ?? DEFAULT_IMAGE,
+    sshTarget: values["ssh-target"],
+    url: values.url,
+    auth: values.auth,
+  });
+  const result = renderClientConfig(client, spec, { name: values.name });
+  process.stderr.write(`# ${result.client}: ${result.location}\n`);
+  process.stdout.write(`${result.text}\n`);
+}
+
+async function commandServe(argv) {
+  const { values } = parseArgs({ args: argv, options: { http: { type: "boolean", default: false } } });
+  const config = loadConfig();
+  if (values.http || process.env.VW_TRANSPORT === "http") {
+    const { startHttp } = await import("./http.js");
+    const handle = await startHttp(config);
+    const stop = () => handle.close().finally(() => process.exit(0));
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+  } else {
+    const { startStdio } = await import("./stdio.js");
+    await startStdio(config);
+  }
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const [command, ...rest] = argv;
+  switch (command) {
+    case undefined:
+    case "serve":
+      return commandServe(rest);
+    case "init":
+      return commandInit(rest);
+    case "config":
+      return commandConfig(rest);
+    case "--version":
+    case "-v":
+    case "version":
+      process.stdout.write(`${VERSION}\n`);
+      return undefined;
+    case "help":
+    case "--help":
+    case "-h":
+      process.stdout.write(HELP);
+      return undefined;
+    default:
+      if (command.startsWith("--")) return commandServe(argv);
+      throw new ConfigError(`Unknown command "${command}". Run: vaultwarden-mcp help`);
+  }
+}
+
+try {
+  await main();
+} catch (error) {
+  const known = error instanceof ConfigError || error?.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" || /^(Unknown|--)/.test(error?.message ?? "");
+  process.stderr.write(`vaultwarden-mcp: ${known ? error.message : "fatal error"}\n`);
+  if (!known && process.env.VW_DEBUG) process.stderr.write(`${error?.stack}\n`);
+  process.exit(1);
+}
+

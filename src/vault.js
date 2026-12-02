@@ -1,4 +1,6 @@
+import { approvalMode } from "./policy.js";
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -19,10 +21,11 @@ export class VaultError extends Error {
   }
 }
 
-function runCli(args, {
+export function runCli(args, {
   executable = process.env.BW_CLI_PATH || "bw",
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES,
+  env = process.env,
 } = {}) {
   return new Promise((resolve, reject) => {
     let child;
@@ -32,9 +35,10 @@ function runCli(args, {
         isNodeScript ? process.execPath : executable,
         isNodeScript ? [executable, ...args] : args,
         {
-        shell: false,
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "ignore"],
+          env,
+          shell: false,
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "ignore"],
         },
       );
     } catch {
@@ -81,6 +85,31 @@ function runCli(args, {
   });
 }
 
+/**
+ * Build a CLI runner bound to one vault identity.
+ * - sessionFile: file holding a BW_SESSION key; re-read on every call so rotation needs no restart.
+ * - appDataDir: BITWARDENCLI_APPDATA_DIR for this identity (multi-user mode).
+ */
+export function createCliRunner({ executable, sessionFile, appDataDir, baseEnv = process.env } = {}) {
+  return async (args) => {
+    const env = { ...baseEnv };
+    if (appDataDir) env.BITWARDENCLI_APPDATA_DIR = appDataDir;
+    if (sessionFile) {
+      let session = "";
+      try {
+        session = (await readFile(sessionFile, "utf8")).trim();
+      } catch (error) {
+        if (error?.code !== "ENOENT") {
+          throw new VaultError("session_file_error", "The vault session file could not be read.");
+        }
+      }
+      if (session) env.BW_SESSION = session;
+      else delete env.BW_SESSION;
+    }
+    return runCli(args, { executable: executable || baseEnv.BW_CLI_PATH || "bw", env });
+  };
+}
+
 function parseJson(output, message) {
   try {
     return JSON.parse(output);
@@ -89,8 +118,13 @@ function parseJson(output, message) {
   }
 }
 
-const ITEM_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const ITEM_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const SECRET_FIELD_PATTERN = /^(password|username|totp|notes|sshPrivateKey|sshPublicKey|field:.{1,100})$/;
+
+export function isValidSecretRef(id, field) {
+  return typeof id === "string" && ITEM_ID_PATTERN.test(id)
+    && typeof field === "string" && SECRET_FIELD_PATTERN.test(field);
+}
 
 function extractField(item, field) {
   switch (field) {
@@ -132,9 +166,16 @@ function normalizeState(status) {
   }
 }
 
+/**
+ * @param runCommand  async (args) => stdout
+ * @param options.loadAllowlist  async () => policy object (re-read per call)
+ * @param options.audit  (entry) => void; never receives secret values
+ * @param options.defaultApproval  "never" | "always" when the policy has no approval.get_secret
+ */
 export function createVaultService(runCommand = runCli, {
   loadAllowlist = async () => ({ items: {} }),
   audit = () => {},
+  defaultApproval = "never",
 } = {}) {
   async function getState() {
     const status = parseJson(
@@ -154,15 +195,36 @@ export function createVaultService(runCommand = runCli, {
     }
   }
 
+  async function resolveSecret(id, field) {
+    if (!isValidSecretRef(id, field)) {
+      throw new VaultError("invalid_request", "Invalid item id or field.");
+    }
+    await requireUnlocked("reading secrets");
+    const item = parseJson(
+      await runCommand(["get", "item", id, "--raw"]),
+      "Bitwarden CLI returned an invalid item.",
+    );
+    if (item?.id !== id) {
+      throw new VaultError("invalid_cli_response", "Bitwarden CLI returned an unexpected item.");
+    }
+    const value = extractField(item, field);
+    if (typeof value !== "string" || value === "") {
+      throw new VaultError("field_missing", "The requested field is empty or does not exist.");
+    }
+    return { value, name: typeof item.name === "string" ? item.name : "" };
+  }
+
   return {
     async getStatus() {
       return { status: await getState() };
     },
 
-    async getSecret(id, field) {
+    /** Resolve a field without any policy check. Callers must enforce policy themselves. */
+    resolveSecret,
+
+    async getSecret(id, field, { approve } = {}) {
       const record = (result) => audit({ tool: "get_secret", id, field, result });
-      if (typeof id !== "string" || !ITEM_ID_PATTERN.test(id)
-        || typeof field !== "string" || !SECRET_FIELD_PATTERN.test(field)) {
+      if (!isValidSecretRef(id, field)) {
         record("invalid_request");
         throw new VaultError("invalid_request", "Invalid item id or field.");
       }
@@ -180,17 +242,15 @@ export function createVaultService(runCommand = runCli, {
       }
 
       try {
-        await requireUnlocked("reading secrets");
-        const item = parseJson(
-          await runCommand(["get", "item", id, "--raw"]),
-          "Bitwarden CLI returned an invalid item.",
-        );
-        if (item?.id !== id) {
-          throw new VaultError("invalid_cli_response", "Bitwarden CLI returned an unexpected item.");
-        }
-        const value = extractField(item, field);
-        if (typeof value !== "string" || value === "") {
-          throw new VaultError("field_missing", "The requested field is empty or does not exist.");
+        const { value, name } = await resolveSecret(id, field);
+        const mode = approvalMode(allowlist, "get_secret", undefined, defaultApproval);
+        if (mode === "always") {
+          const approved = typeof approve === "function"
+            ? await approve({ tool: "get_secret", id, field, itemName: name })
+            : false;
+          if (!approved) {
+            throw new VaultError("approval_rejected", "The request was not approved by the user.");
+          }
         }
         record("granted");
         return { id, field, value };
