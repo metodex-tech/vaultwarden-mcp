@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { CLIENTS, DEFAULT_DATA_DIR, DEFAULT_IMAGE, LAUNCH_MODES, launchSpec, renderClientConfig } from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
+import { describeFatalError } from "./fatal-error.js";
 import { runCli } from "./vault.js";
 
 const HELP = `vaultwarden-mcp ${VERSION} — MCP server for Vaultwarden/Bitwarden with policy-gated secret access
@@ -151,9 +152,8 @@ export async function main(argv = process.argv.slice(2)) {
 try {
   await main();
 } catch (error) {
-  const known = error instanceof ConfigError || error?.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" || /^(Unknown|--)/.test(error?.message ?? "");
-  process.stderr.write(`vaultwarden-mcp: ${known ? error.message : "fatal error"}\n`);
-  if (!known && process.env.VW_DEBUG) process.stderr.write(`${error?.stack}\n`);
+  process.stderr.write(`vaultwarden-mcp: ${describeFatalError(error)}\n`);
+  if (process.env.VW_DEBUG && error?.stack) process.stderr.write(`${error.stack}\n`);
   process.exit(1);
 }
 
