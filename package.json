@@ -1,0 +1,15 @@
+{
+  "name": "vaultwarden-mcp-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only local MCP bridge for Bitwarden/Vaultwarden item metadata",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.1.12"
+  }
+}
