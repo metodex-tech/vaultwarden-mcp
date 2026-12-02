@@ -15,6 +15,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 
+# bw needs a writable app-data dir even for `bw --version`. Pre-create the
+# default (/bw) and /data owned by uid 1000 so the image works without mounts
+# and named volumes inherit the right owner.
+RUN mkdir -p /bw /data && chown 1000:1000 /bw /data && chmod 700 /bw /data
+
 ENV BITWARDENCLI_APPDATA_DIR=/bw \
     NODE_ENV=production
 USER 1000:1000

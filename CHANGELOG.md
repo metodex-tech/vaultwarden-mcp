@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Docker image: pre-create `/bw` (default `BITWARDENCLI_APPDATA_DIR`) and `/data` owned by uid 1000, so `bw` works without a mounted volume (previously `EACCES: mkdir '/bw'`).
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
