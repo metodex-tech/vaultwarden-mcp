@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint & test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+        if: matrix.node == 22
+      - run: npm test
+      - run: npm run smoke
+        env:
+          BW_CLI_PATH: fixtures/mock-bw.js
+      - name: Validate server.json version matches package.json
+        run: node -e "const p=require('./package.json'),s=require('./server.json');if(p.version!==s.version||s.packages.some(x=>(x.version??x.identifier.split(':').pop())!==p.version)||p.mcpName!==s.name){console.error('server.json out of sync');process.exit(1)}"
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: vaultwarden-mcp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test image
+        run: |
+          docker run --rm vaultwarden-mcp:ci --version
+          docker run --rm --entrypoint bw vaultwarden-mcp:ci --version

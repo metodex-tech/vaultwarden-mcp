@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+test
+fixtures
+scripts
+docs
+examples
+*.md
+.env
+.env.*
+data

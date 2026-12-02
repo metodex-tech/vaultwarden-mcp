@@ -1,0 +1,35 @@
+# HTTP deployment. Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of
+# port 3000 and set VW_PUBLIC_URL in .env. See docs/deployment.md.
+#
+# One-time vault login (stores bw state in ./data/bw, session key in ./data/session):
+#   docker compose run --rm --entrypoint bw vaultwarden-mcp config server https://vault.example.com
+#   docker compose run --rm --entrypoint bw vaultwarden-mcp login --apikey
+#   docker compose run --rm --entrypoint sh vaultwarden-mcp -c 'bw unlock --raw > /data/session'
+services:
+  vaultwarden-mcp:
+    image: ghcr.io/metodex-tech/vaultwarden-mcp:latest
+    build: .
+    command: ["serve", "--http"]
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VW_HTTP_HOST: 0.0.0.0
+      VW_POLICY: /data/policy.json
+      VW_SESSION_FILE: /data/session
+      VW_AUDIT_LOG: /data/audit.log
+      BITWARDENCLI_APPDATA_DIR: /data/bw
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

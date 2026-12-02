@@ -116,7 +116,7 @@ export async function startHttp(config = loadConfig(), { log = (line) => process
   }
 
   let allowedHosts = config.http.allowedHosts;
-  if (allowedHosts.length === 0 && !loopback && publicUrl) allowedHosts = [new URL(publicUrl).hostname];
+  if (allowedHosts.length === 0 && !loopback && publicUrl) allowedHosts = [new URL(publicUrl).hostname, "localhost", "127.0.0.1", "[::1]"];
   const app = createMcpExpressApp({ host, ...(allowedHosts.length ? { allowedHosts } : {}) });
   app.disable("x-powered-by");
 
