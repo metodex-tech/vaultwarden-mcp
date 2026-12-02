@@ -1,0 +1,32 @@
+{
+  "$comment": "Example policy. Replace the item ids with your own (see the list_item_metadata tool). Everything not listed is denied.",
+  "approval": {
+    "get_secret": "never",
+    "use_secret": "never"
+  },
+  "items": {
+    "11111111-2222-3333-4444-555555555555": ["username"],
+    "66666666-7777-8888-9999-000000000000": ["field:region"]
+  },
+  "use": {
+    "11111111-2222-3333-4444-555555555555": {
+      "password": {
+        "http": {
+          "allowedUrls": ["https://api.example.com/v1/"],
+          "methods": ["GET", "POST"]
+        },
+        "maxUses": 50,
+        "expiresAt": "2026-12-31T23:59:59Z"
+      }
+    },
+    "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": {
+      "field:deploy token": {
+        "http": {
+          "allowedUrls": ["https://ci.example.com/api/v4/projects/42/trigger/pipeline"],
+          "methods": ["POST"]
+        },
+        "approval": "always"
+      }
+    }
+  }
+}

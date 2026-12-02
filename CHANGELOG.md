@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.3.0] - unreleased
+
+### Added
+
+- `use_secret` tool: send an HTTPS request with a secret injected server-side (`{{secret}}` placeholder). The value is never returned; responses are masked (raw, URL-encoded, base64, JSON-escaped). Grants per item/field with `allowedUrls`, `methods`, `maxUses`, `expiresAt`.
+- Human approval via MCP elicitation (`approval: "always"` per grant, per tool, or `VW_APPROVAL`); fails closed when the client has no elicitation support.
+- Streamable HTTP transport (`serve --http`) with bearer-token or OIDC (OAuth 2.1 protected resource, RFC 9728 metadata) authentication, `Host` allowlist and `/healthz`.
+- Multi-user mode (`VW_USERS_DIR`): per-user Bitwarden state, session and policy, keyed by OIDC `sub`; `VW_ALLOWED_USERS`.
+- `vaultwarden-mcp` CLI: `serve`, `init` (data dir + deny-all policy + login steps) and `config <client>` snippets for Copilot, Claude Desktop, Claude Code, Cursor, VS Code, Codex and generic clients (npx, docker, ssh, http).
+- Session key from `VW_SESSION_FILE` or systemd credential `bw-session`, re-read on every call.
+- Optional audit file `VW_AUDIT_LOG`.
+- npm package metadata, `server.json` for the MCP Registry, multi-arch Docker image, `docker-compose.yml`, CI and release workflows.
+- Documentation: README (EN/RU), deployment, policy and OIDC guides, security policy, contributing guide.
+
+### Changed
+
+- Policy file format extended with `approval` and `use`; existing `{"items": …}` allowlists keep working unchanged.
+- License: MIT.
+
+### Compatibility
+
+- `vault_status`, `list_item_metadata` and `get_secret` keep their names, arguments and results.
+- `node /app/src/server.js` remains a stable stdio entry point for SSH forced-command deployments.
+
+## [0.2.0]
+
+### Added
+
+- `get_secret(id, field)` gated by a default-deny allowlist (`{"items": {"<uuid>": [fields]}}`) re-read on every call.
+- Audit JSON lines on stderr without secret values.
+- Docker image for SSH-stdio deployment.
+
+## [0.1.0]
+
+- Proof of concept: `vault_status` and `list_item_metadata` over stdio.
