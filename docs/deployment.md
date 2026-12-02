@@ -116,7 +116,7 @@ data/
 
 1. `cp .env.example .env` and choose an auth mode:
    - **token** — `VW_HTTP_TOKEN=$(openssl rand -hex 32)`; clients send `Authorization: Bearer …`.
-   - **oidc** — `VW_OIDC_ISSUER`, `VW_OIDC_AUDIENCE`, `VW_PUBLIC_URL`; see [oidc.md](oidc.md).
+   - **oidc** — `VW_OIDC_ISSUER`, `VW_OIDC_AUDIENCE`, `VW_PUBLIC_URL`; see [oidc.md](oidc.md). *Experimental:* unit-tested, not yet verified in a production deployment.
 2. `mkdir -p data && sudo chown 1000:1000 data` (the image runs as uid 1000).
 3. Log in and unlock once (see the comments at the top of `docker-compose.yml`).
 4. `docker compose up -d` and check `curl -s http://127.0.0.1:3000/healthz`.

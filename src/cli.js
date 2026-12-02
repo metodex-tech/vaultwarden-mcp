@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { CLIENTS, DEFAULT_DATA_DIR, DEFAULT_IMAGE, LAUNCH_MODES, launchSpec, renderClientConfig } from "./client-config.js";
+import { CLIENTS, DATA_DIR_PLACEHOLDER, DEFAULT_DATA_DIR, DEFAULT_IMAGE, LAUNCH_MODES, launchSpec, renderClientConfig } from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { describeFatalError } from "./fatal-error.js";
 import { runCli } from "./vault.js";
@@ -20,7 +20,7 @@ Usage:
 config clients: ${CLIENTS.join(", ")}
 config options:
   --launch <${LAUNCH_MODES.join("|")}>   How the client starts/reaches the server (default: npx)
-  --data-dir DIR       Local data dir for npx/docker launch (default: ${DEFAULT_DATA_DIR})
+  --data-dir DIR       Data dir used by init, for npx/docker launch (default: ${DATA_DIR_PLACEHOLDER} placeholder to replace)
   --image IMAGE        Docker image (default: ${DEFAULT_IMAGE})
   --ssh-target TARGET  user@host for --launch ssh (server uses an authorized_keys forced command)
   --url URL            MCP endpoint for --launch http, e.g. https://vault-mcp.example.com/mcp
@@ -75,7 +75,7 @@ async function commandInit(argv) {
   out(`  3. Unlock and store session:  ${prefix}bw unlock --raw > "${sessionFile}"`);
   if (process.platform !== "win32") out(`                                chmod 600 "${sessionFile}"`);
   out(`  4. Allow items in ${policyPath} (see docs/policy.md)`);
-  out("  5. Print a client config:     vaultwarden-mcp config copilot   (or claude-desktop, cursor, vscode, ...)");
+  out(`  5. Print a client config:     vaultwarden-mcp config copilot --data-dir "${dataDir}"   (or claude-desktop, cursor, vscode, ...)`);
 }
 
 function commandConfig(argv) {
@@ -97,7 +97,7 @@ function commandConfig(argv) {
   if (!["token", "oauth"].includes(values.auth)) throw new ConfigError("--auth must be token or oauth.");
   const spec = launchSpec({
     launch: values.launch,
-    dataDir: values["data-dir"] ?? DEFAULT_DATA_DIR,
+    dataDir: values["data-dir"] ?? DATA_DIR_PLACEHOLDER,
     image: values.image ?? DEFAULT_IMAGE,
     sshTarget: values["ssh-target"],
     url: values.url,
@@ -105,6 +105,9 @@ function commandConfig(argv) {
   });
   const result = renderClientConfig(client, spec, { name: values.name });
   process.stderr.write(`# ${result.client}: ${result.location}\n`);
+  if (result.text.includes(DATA_DIR_PLACEHOLDER)) {
+    process.stderr.write(`# Replace ${DATA_DIR_PLACEHOLDER} with the data dir created by init on the client machine (default ~/.config/vaultwarden-mcp), or pass --data-dir.\n`);
+  }
   process.stdout.write(`${result.text}\n`);
 }
 

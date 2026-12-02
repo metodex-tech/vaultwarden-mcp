@@ -51,7 +51,7 @@ Agents increasingly need credentials: an API token to call a service, a database
 | 🧾 **Audit log** | JSON lines (tool, item id, field, origin/path, result, user) to stderr and optionally a file — never values. |
 | 🔌 **Two transports** | stdio for local clients; Streamable HTTP for remote clients. |
 | 🪪 **Auth for HTTP** | Static bearer token, or OAuth 2.1 via any OIDC provider (Authentik, Keycloak, Auth0, Entra ID…) with protected-resource metadata. |
-| 👥 **Multi-user** | With OIDC, each user gets their own vault session, policy and Bitwarden state. |
+| 👥 **Multi-user** | With OIDC, each user gets their own vault session, policy and Bitwarden state. *Experimental.* |
 | 📦 **Easy to run** | `npx`, Docker image (Bitwarden CLI bundled), `docker compose`, or SSH forced command. |
 | 🧰 **Setup CLI** | `init` prepares a data dir; `config <client>` prints a ready-to-paste client config. |
 
@@ -142,6 +142,9 @@ curl -s http://127.0.0.1:3000/healthz
 ```
 
 Put a TLS reverse proxy in front of port 3000. Details, OIDC and multi-user setup: [docs/deployment.md](docs/deployment.md), [docs/oidc.md](docs/oidc.md).
+
+> [!WARNING]
+> **OIDC / multi-user mode is experimental.** It is covered by unit tests but has not yet been verified in a production deployment. HTTP with a static bearer token and stdio (local or over SSH) are the field-tested paths.
 
 ### Option D — remote server, over SSH (stdio)
 

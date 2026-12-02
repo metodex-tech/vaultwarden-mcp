@@ -1,5 +1,8 @@
 # OIDC, remote connectors and multi-user
 
+> [!WARNING]
+> **Experimental.** OIDC authentication and multi-user mode are covered by unit tests but have not yet been verified in a production deployment. Please report issues; for production prefer the static bearer token (`VW_AUTH=token`) or stdio/SSH.
+
 With `VW_AUTH=oidc` the HTTP server is an OAuth 2.1 **protected resource** as defined by the MCP authorization spec. It accepts access tokens (JWTs) issued by your OpenID Connect provider and advertises that provider to clients. Hosted assistants (ChatGPT, Claude.ai) can then connect, send the user through your provider's login, and call the server with a token. The server itself never handles passwords or client secrets.
 
 ```mermaid

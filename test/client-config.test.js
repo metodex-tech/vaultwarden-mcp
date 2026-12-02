@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CLIENTS, launchSpec, renderClientConfig } from "../src/client-config.js";
+import { homedir } from "node:os";
+import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, renderClientConfig } from "../src/client-config.js";
 
 test("every client renders stdio and http configs", () => {
   const stdio = launchSpec({ launch: "npx", dataDir: "/data" });
@@ -35,4 +36,15 @@ test("missing launch parameters and unknown clients are errors", () => {
   assert.throws(() => launchSpec({ launch: "ssh" }), /--ssh-target/);
   assert.throws(() => launchSpec({ launch: "http" }), /--url/);
   assert.throws(() => renderClientConfig("nope", launchSpec()), /Unknown client/);
+});
+
+test("default data dir is a portable placeholder, not the local HOME", () => {
+  const npx = launchSpec();
+  assert.equal(npx.env.VW_POLICY, `${DATA_DIR_PLACEHOLDER}/policy.json`);
+  assert.equal(npx.env.BITWARDENCLI_APPDATA_DIR, `${DATA_DIR_PLACEHOLDER}/bw`);
+  const docker = launchSpec({ launch: "docker" });
+  assert.ok(docker.args.includes(`${DATA_DIR_PLACEHOLDER}:/data`));
+  for (const spec of [npx, docker]) {
+    assert.ok(!renderClientConfig("claude-desktop", spec).text.includes(homedir()));
+  }
 });

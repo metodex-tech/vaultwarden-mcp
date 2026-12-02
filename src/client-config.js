@@ -5,13 +5,19 @@ export const CLIENTS = ["copilot", "claude-desktop", "claude-code", "cursor", "v
 export const LAUNCH_MODES = ["npx", "docker", "ssh", "http"];
 export const DEFAULT_IMAGE = "ghcr.io/metodex-tech/vaultwarden-mcp:latest";
 export const DEFAULT_DATA_DIR = join(homedir(), ".config", "vaultwarden-mcp");
+export const DATA_DIR_PLACEHOLDER = "<DATA_DIR>";
 const TOKEN_PLACEHOLDER = "<VW_HTTP_TOKEN>";
+
+// Paths inside the placeholder stay portable ("/"); real paths use the local separator.
+function dataPath(dataDir, name) {
+  return dataDir === DATA_DIR_PLACEHOLDER ? `${dataDir}/${name}` : join(dataDir, name);
+}
 
 /**
  * Describe how a client starts/reaches the server, independent of client format.
  * Returns { kind: "stdio", command, args, env } or { kind: "http", url, headers }.
  */
-export function launchSpec({ launch = "npx", dataDir = DEFAULT_DATA_DIR, image = DEFAULT_IMAGE, sshTarget, url, auth = "token" } = {}) {
+export function launchSpec({ launch = "npx", dataDir = DATA_DIR_PLACEHOLDER, image = DEFAULT_IMAGE, sshTarget, url, auth = "token" } = {}) {
   switch (launch) {
     case "npx":
       return {
@@ -19,9 +25,9 @@ export function launchSpec({ launch = "npx", dataDir = DEFAULT_DATA_DIR, image =
         command: "npx",
         args: ["-y", "vaultwarden-mcp", "serve"],
         env: {
-          VW_POLICY: join(dataDir, "policy.json"),
-          VW_SESSION_FILE: join(dataDir, "session"),
-          BITWARDENCLI_APPDATA_DIR: join(dataDir, "bw"),
+          VW_POLICY: dataPath(dataDir, "policy.json"),
+          VW_SESSION_FILE: dataPath(dataDir, "session"),
+          BITWARDENCLI_APPDATA_DIR: dataPath(dataDir, "bw"),
         },
       };
     case "docker":
