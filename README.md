@@ -34,7 +34,7 @@ Local install from source, for one person on one computer. About 10 minutes.
 > [!NOTE]
 > The npm package and the Docker image are **not published yet**, so `npx vaultwarden-mcp` and `docker pull ghcr.io/…` don't work. Use the steps below.
 
-**You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (web vault: *Settings → Security → Keys → View API key*), plus `git` and [Node.js](https://nodejs.org) ≥ 20. **No account yet?** Start with [From scratch](#from-scratch-no-vault-yet).
+**You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (only in the **web vault** in a browser, not the extension: *Settings → Security → Keys → View API key*), plus `git` and [Node.js](https://nodejs.org) ≥ 20. **No account yet?** Start with [From scratch](#from-scratch-no-vault-yet).
 
 > **Windows:** run the Windows commands below in **PowerShell** (Windows PowerShell 5.1 or PowerShell 7) — they use `$env:`, `$HOME` and `Set-Content`, which **don't work in cmd.exe**; Git Bash: see [Troubleshooting](#troubleshooting). By default PowerShell scripts are disabled (ExecutionPolicy `Restricted`), so plain `npm`, `npx` and an npm-installed `bw` fail with *"npm.ps1 cannot be loaded because running scripts is disabled"*. Type `npm.cmd`, `npx.cmd` and `bw.cmd` instead (as in the Windows commands below), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -101,6 +101,8 @@ bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaul
 
 Server URL: your Vaultwarden address, or `https://vault.bitwarden.com` / `https://vault.bitwarden.eu` for Bitwarden cloud (US / EU).
 
+API key (`client_id` + `client_secret`): it is shown **only in the web vault**. Open your server's address in a browser; the browser extension and the desktop/mobile apps don't have it. There: *Settings → Security → **Keys** tab → View API key*, then enter your master password.
+
 ✅ `bw status` shows `"serverUrl":"https://vault.example.com"` — your server. If it shows `null` and you are not on Bitwarden US cloud, `BITWARDENCLI_APPDATA_DIR` isn't set in this window: run the first line again. `bw login` says `You are logged in!`; `bw unlock` asks for the master password and prints nothing. The `session` file now holds the session key — the server never sees your master password.
 
 **5. Connect your AI client**
@@ -130,7 +132,7 @@ You need a Bitwarden-compatible server and an account on it. Two options:
 - **Bitwarden cloud** (free plan is enough): create an account at [vault.bitwarden.com](https://vault.bitwarden.com) or [vault.bitwarden.eu](https://vault.bitwarden.eu). Nothing to host; the server talks to it through the official `bw` CLI.
 - **Your own Vaultwarden**: one Docker container, but it must be reachable over **HTTPS**.
 
-Then: create the account and a master password, turn on two-step login, add a test item, copy the personal API key (*Settings → Security → Keys → View API key*), and continue with the [Quick start](#quick-start). Step by step, with caveats: [docs/getting-started-from-scratch.md](docs/getting-started-from-scratch.md).
+Then: create the account and a master password, turn on two-step login, add a test item, copy the personal API key (web vault in a browser: *Settings → Security → Keys → View API key*), and continue with the [Quick start](#quick-start). Step by step, with caveats: [docs/getting-started-from-scratch.md](docs/getting-started-from-scratch.md).
 
 ## Other ways to run it
 
@@ -201,6 +203,7 @@ Full reference: [docs/policy.md](docs/policy.md) · Example: [examples/policy.ex
 | `The token '&&' is not a valid statement separator` / line breaks with `\` fail (Windows) | Windows PowerShell 5.1 has no `&&` (PowerShell 7 has); use `;` or separate lines. Line continuation is `\` in bash, `` ` `` in PowerShell, `^` in cmd — don't paste bash multi-line commands into PowerShell. `chmod` doesn't exist on Windows; skip it. |
 | Files written by `>` in PowerShell 5.1 | `>` / `Out-File` write UTF-16 with a BOM (PowerShell 7 writes UTF-8). The server reads UTF-16 and UTF-8-with-BOM `session` and `policy.json`, but other tools may not — prefer `Set-Content -Encoding ascii` / an editor. |
 | Git Bash on Windows | The Linux/macOS commands work, but `~` is `/c/Users/you`, while client configs need Windows paths: pass `--data-dir "$(cygpath -w ~/.config/vaultwarden-mcp)"` to `config` and use `C:\\Users\\you\\…` in JSON. `chmod 600` has no effect on NTFS. PowerShell is the tested path. |
+| Can't find *View API key* | You're probably looking in the browser extension or the desktop app. The key is only in the **web vault**: open your server's address in a browser, then *Settings → Security → Keys* (the last tab) → *View API key*. |
 | `bw login` → `SSO sign-in is required` | First run `bw status`: if `serverUrl` isn't your server, `bw` is talking to another one (see the next row). If it is, your account is in an organization that requires SSO: log in with the API key — `bw login --apikey` works even then — or `bw login --sso`. |
 | `You are not logged in` right after logging in, or `bw status` shows `"serverUrl": null` | `BITWARDENCLI_APPDATA_DIR` isn't set in **this** terminal window, so `bw` uses its default profile (bitwarden.com). Set it again in the same window (step 4, first line), check `bw status`, then log in and unlock in that window. |
 | `vault_status` → `locked` | The session file is missing, empty or expired. Repeat the `bw unlock` line from step 4; the file is re-read on every call, no restart needed. |

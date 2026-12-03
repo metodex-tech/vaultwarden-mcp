@@ -47,8 +47,11 @@ You will use it to check that the agent sees the item's metadata but not its val
 
 ## 4. Get the personal API key
 
-1. *Settings → Security → Keys → **View API key*** (the web vault asks for your master password).
-2. You see `client_id` (looks like `user.xxxxxxxx-…`) and `client_secret`. Keep the window open or copy them somewhere safe: `bw login --apikey` will ask for both.
+The key is available **only in the web vault**, the site you created the account on (`https://vault.bitwarden.com`, `https://vault.bitwarden.eu` or your Vaultwarden address) opened in a browser. The browser extension and the desktop/mobile apps don't show it: "Account security" in the extension is a different page.
+
+1. Log in to the web vault and open *Settings → Security* in the left menu, then the ***Keys*** tab (the last tab at the top, after *Two-step login* and *Devices*).
+2. Click ***View API key*** and enter your master password.
+3. You see `client_id` (looks like `user.xxxxxxxx-…`) and `client_secret`. Keep the window open or copy them somewhere safe: `bw login --apikey` will ask for both.
 
 The API key replaces email + password + two-step code **only for logging in** the CLI. To decrypt the vault (`bw unlock`) you still need the master password. Treat the key like a password; you can rotate it on the same page (*Rotate API key*), which logs out existing CLI sessions.
 
