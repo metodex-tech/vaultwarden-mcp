@@ -90,10 +90,15 @@ async function commandInit(argv) {
     ? `$env:BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}"; `
     : `BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}" `;
   out();
-  out(windows ? "Next steps (PowerShell; these commands do not work in cmd.exe):" : "Next steps:");
+  out(windows
+    ? "Next steps (PowerShell, all in this same window; these commands do not work in cmd.exe):"
+    : "Next steps (all in this same terminal window):");
   if (bwStatus !== "unlocked" && bwStatus !== "locked") {
     out(`  1. Point bw at your server:   ${prefix}${bw} config server https://vault.example.com`);
-    out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);
+    out("                                (Bitwarden cloud: https://vault.bitwarden.com or https://vault.bitwarden.eu)");
+    out(`     Check it:                  ${prefix}${bw} status   ("serverUrl" must be your server; null means bitwarden.com)`);
+    out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: web vault → Settings → Security → Keys → View API key)`);
+    out("     No account yet? See docs/getting-started-from-scratch.md");
   }
   if (windows) {
     // Windows PowerShell 5.1 `>` writes UTF-16; write plain ASCII instead (the server also tolerates BOMs).

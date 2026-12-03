@@ -20,7 +20,7 @@ flowchart LR
 
 [English version](README.md)
 
-- [Быстрый старт](#быстрый-старт)
+- [Быстрый старт](#быстрый-старт) · [С нуля: сейфа ещё нет](#с-нуля-сейфа-ещё-нет)
 - [Другие способы запуска](#другие-способы-запуска)
 - [Рецепт: один API-ключ, который агент не увидит](#рецепт-один-api-ключ-который-агент-не-увидит)
 - [Инструменты](#инструменты) · [Политика](#политика)
@@ -34,7 +34,7 @@ flowchart LR
 > [!NOTE]
 > npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
 
-**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), а также `git` и [Node.js](https://nodejs.org) ≥ 20.
+**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (веб-сейф: *Settings → Security → Keys → View API key*), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
 
 > **Windows:** выполняйте Windows-команды ниже в **PowerShell** (Windows PowerShell 5.1 или PowerShell 7) — в них используются `$env:`, `$HOME` и `Set-Content`, которые **не работают в cmd.exe**; про Git Bash см. [Частые проблемы](#частые-проблемы). По умолчанию в PowerShell выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -76,11 +76,15 @@ node src/cli.js init
 
 **4. Войдите и разблокируйте** (команды, которые напечатал `init`; здесь — для каталога по умолчанию)
 
+> [!IMPORTANT]
+> Выполняйте всё это в **одном окне терминала**. Первая строка задаёт `BITWARDENCLI_APPDATA_DIR` только для этого окна; в новом окне `bw` возьмёт профиль по умолчанию, а он смотрит на bitwarden.com.
+
 Linux / macOS:
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR=~/.config/vaultwarden-mcp/bw
-bw config server https://vault.example.com      # адрес вашего Vaultwarden
+bw config server https://vault.example.com      # ваш сервер, см. ниже
+bw status                                       # проверьте "serverUrl"
 bw login --apikey                               # client_id + client_secret
 bw unlock --raw > ~/.config/vaultwarden-mcp/session && chmod 600 ~/.config/vaultwarden-mcp/session
 ```
@@ -89,12 +93,15 @@ Windows (PowerShell, не cmd.exe):
 
 ```powershell
 $env:BITWARDENCLI_APPDATA_DIR = "$HOME\.config\vaultwarden-mcp\bw"
-bw.cmd config server https://vault.example.com  # адрес вашего Vaultwarden
+bw.cmd config server https://vault.example.com  # ваш сервер, см. ниже
+bw.cmd status                                   # проверьте "serverUrl"
 bw.cmd login --apikey                           # client_id + client_secret
 bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"
 ```
 
-✅ `bw login` пишет `You are logged in!`; `bw unlock` спрашивает мастер-пароль и ничего не печатает. В файле `session` теперь ключ сессии — мастер-пароль сервер не видит никогда.
+Адрес сервера: адрес вашего Vaultwarden или `https://vault.bitwarden.com` / `https://vault.bitwarden.eu` для облака Bitwarden (США / ЕС).
+
+✅ `bw status` показывает `"serverUrl":"https://vault.example.com"` — ваш сервер. Если там `null`, а вы не в облаке Bitwarden US, значит в этом окне не задана `BITWARDENCLI_APPDATA_DIR`: выполните первую строку ещё раз. `bw login` пишет `You are logged in!`; `bw unlock` спрашивает мастер-пароль и ничего не печатает. В файле `session` теперь ключ сессии — мастер-пароль сервер не видит никогда.
 
 **5. Подключите ИИ-клиент**
 
@@ -115,6 +122,15 @@ node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 **7. Разрешите первый секрет**
 
 Политика запрещает всё: агент видит названия записей, но не значения. Попросите его вызвать **`list_item_metadata`**, чтобы получить id записей (или откройте запись в веб-интерфейсе: в URL есть `itemId=<id>`), и добавьте правило в `policy.json` — для начала подойдёт [рецепт ниже](#рецепт-один-api-ключ-который-агент-не-увидит). Изменения применяются сразу, без перезапуска.
+
+## С нуля: сейфа ещё нет
+
+Нужен Bitwarden-совместимый сервер и аккаунт на нём. Два варианта:
+
+- **Облако Bitwarden** (бесплатного тарифа достаточно): создайте аккаунт на [vault.bitwarden.com](https://vault.bitwarden.com) или [vault.bitwarden.eu](https://vault.bitwarden.eu). Ничего поднимать не нужно; сервер работает с ним через официальный `bw` CLI.
+- **Свой Vaultwarden**: один Docker-контейнер, но он обязательно должен быть доступен по **HTTPS**.
+
+Дальше: создайте аккаунт и мастер-пароль, включите двухэтапный вход, добавьте тестовую запись, скопируйте персональный API-ключ (*Settings → Security → Keys → View API key*) и переходите к [быстрому старту](#быстрый-старт). Пошагово и с оговорками: [docs/getting-started-from-scratch.ru.md](docs/getting-started-from-scratch.ru.md).
 
 ## Другие способы запуска
 
@@ -185,6 +201,8 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 | `Лексема "&&" не является допустимым разделителем операторов` / не работают переносы с `\` (Windows) | В Windows PowerShell 5.1 нет `&&` (в PowerShell 7 есть) — используйте `;` или отдельные строки. Перенос строки: `\` в bash, `` ` `` в PowerShell, `^` в cmd — не вставляйте многострочные bash-команды в PowerShell. `chmod` в Windows нет, пропустите его. |
 | Файлы, записанные через `>` в PowerShell 5.1 | `>` / `Out-File` пишут UTF-16 с BOM (PowerShell 7 — UTF-8). Сервер читает `session` и `policy.json` в UTF-16 и UTF-8 с BOM, но другие инструменты могут их не прочитать — лучше `Set-Content -Encoding ascii` или редактор. |
 | Git Bash в Windows | Команды для Linux/macOS работают, но `~` — это `/c/Users/you`, а конфигам клиентов нужны Windows-пути: передайте в `config` `--data-dir "$(cygpath -w ~/.config/vaultwarden-mcp)"` и пишите в JSON `C:\\Users\\you\\…`. `chmod 600` на NTFS ни на что не влияет. Проверенный путь — PowerShell. |
+| `bw login` → `SSO sign-in is required` | Сначала `bw status`: если `serverUrl` — не ваш сервер, `bw` обращается к другому (см. следующую строку). Если ваш — аккаунт состоит в организации, где обязателен SSO: войдите по API-ключу (`bw login --apikey` работает и в этом случае) или через `bw login --sso`. |
+| `You are not logged in` сразу после входа, или `bw status` показывает `"serverUrl": null` | В **этом** окне терминала не задана `BITWARDENCLI_APPDATA_DIR`, и `bw` использует профиль по умолчанию (bitwarden.com). Задайте её снова в том же окне (шаг 4, первая строка), проверьте `bw status`, затем войдите и разблокируйте в этом же окне. |
 | `vault_status` → `locked` | Файла сессии нет, он пустой или устарел. Повторите строку `bw unlock` из шага 4; файл перечитывается при каждом вызове, перезапуск не нужен. |
 | `vault_status` → `unauthenticated` | `bw` не залогинен для этого каталога. Проверьте, что `BITWARDENCLI_APPDATA_DIR` в конфиге клиента указывает на `<каталог данных>/bw`, и повторите шаг 4. |
 | `Decryption failed` / `cli_failed` при чтении | Ключ сессии не соответствует локальному состоянию `bw` (разблокировали с другим `BITWARDENCLI_APPDATA_DIR` или после смены пароля / ключа). Разблокируйте заново с правильным каталогом; если не помогло — `bw logout` и снова шаг 4. |
@@ -202,6 +220,7 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 
 | | |
 |---|---|
+| [docs/getting-started-from-scratch.ru.md](docs/getting-started-from-scratch.ru.md) | Сейфа ещё нет: облако Bitwarden или Vaultwarden, аккаунт, API-ключ |
 | [docs/clients.md](docs/clients.md) | Конфиги для всех клиентов, режимы запуска |
 | [docs/deployment.md](docs/deployment.md) | Docker, SSH, HTTP, reverse proxy, systemd, усиление защиты |
 | [docs/policy.md](docs/policy.md) | Политика, подтверждения, лимиты |
