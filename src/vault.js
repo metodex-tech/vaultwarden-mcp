@@ -1,7 +1,8 @@
 import { approvalMode } from "./policy.js";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { bwCommand } from "./bw-resolve.js";
+import { decodeText } from "./text.js";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -57,11 +58,17 @@ export function runCli(args, {
 } = {}) {
   return new Promise((resolve, reject) => {
     let child;
+    let resolved;
     try {
-      const isNodeScript = [".cjs", ".js", ".mjs"].includes(extname(executable).toLowerCase());
+      resolved = bwCommand(executable, env);
+    } catch (error) {
+      reject(new VaultError("cli_unavailable", error.message));
+      return;
+    }
+    try {
       child = spawn(
-        isNodeScript ? process.execPath : executable,
-        isNodeScript ? [executable, ...args] : args,
+        resolved.command,
+        [...resolved.args, ...args],
         {
           env,
           shell: false,
@@ -101,7 +108,10 @@ export function runCli(args, {
     });
 
     child.on("error", () => {
-      finish(new VaultError("cli_unavailable", "Bitwarden CLI could not be started."));
+      finish(new VaultError(
+        "cli_unavailable",
+        `Bitwarden CLI could not be started (${resolved.path}). Install @bitwarden/cli or set BW_CLI_PATH.`,
+      ));
     });
     child.on("close", (code) => {
       if (code !== 0) {
@@ -118,19 +128,7 @@ export function runCli(args, {
  * and some editors add a UTF-8 BOM; both must yield the same key.
  */
 export function decodeSessionKey(buffer) {
-  let text;
-  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
-    text = buffer.subarray(2).toString("utf16le");
-  } else if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
-    text = Buffer.from(buffer.subarray(2)).swap16().toString("utf16le");
-  } else if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
-    text = buffer.subarray(3).toString("utf8");
-  } else if (buffer.length >= 2 && buffer.length % 2 === 0 && buffer[0] !== 0 && buffer[1] === 0) {
-    text = buffer.toString("utf16le");
-  } else {
-    text = buffer.toString("utf8");
-  }
-  return text.replace(/^\uFEFF/, "").replace(/\0/g, "").trim();
+  return decodeText(buffer).replace(/\0/g, "").trim();
 }
 
 /**
@@ -139,6 +137,12 @@ export function decodeSessionKey(buffer) {
  * - appDataDir: BITWARDENCLI_APPDATA_DIR for this identity (multi-user mode).
  */
 export function createCliRunner({ executable, sessionFile, appDataDir, baseEnv = process.env } = {}) {
+  try {
+    // Resolve once at startup; on failure each call reports the hint (and retries the lookup).
+    bwCommand(executable || baseEnv.BW_CLI_PATH || "bw", baseEnv);
+  } catch {
+    // Reported by runCli.
+  }
   return async (args) => {
     const env = { ...baseEnv };
     if (appDataDir) env.BITWARDENCLI_APPDATA_DIR = appDataDir;

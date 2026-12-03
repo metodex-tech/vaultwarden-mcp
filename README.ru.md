@@ -36,7 +36,7 @@ flowchart LR
 
 **Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), а также `git` и [Node.js](https://nodejs.org) ≥ 20.
 
-> **Windows PowerShell:** по умолчанию выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+> **Windows:** выполняйте Windows-команды ниже в **PowerShell** (Windows PowerShell 5.1 или PowerShell 7) — в них используются `$env:`, `$HOME` и `Set-Content`, которые **не работают в cmd.exe**; про Git Bash см. [Частые проблемы](#частые-проблемы). По умолчанию в PowerShell выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 **1. Установите Bitwarden CLI**
 
@@ -47,7 +47,7 @@ npm install -g @bitwarden/cli
 bw --version
 ```
 
-Windows (PowerShell):
+Windows (PowerShell, не cmd.exe):
 
 ```powershell
 npm.cmd install -g @bitwarden/cli
@@ -85,7 +85,7 @@ bw login --apikey                               # client_id + client_secret
 bw unlock --raw > ~/.config/vaultwarden-mcp/session && chmod 600 ~/.config/vaultwarden-mcp/session
 ```
 
-Windows (PowerShell):
+Windows (PowerShell, не cmd.exe):
 
 ```powershell
 $env:BITWARDENCLI_APPDATA_DIR = "$HOME\.config\vaultwarden-mcp\bw"
@@ -181,17 +181,20 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 | Симптом | Что делать |
 |---|---|
 | `Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе` (Windows) | Политика выполнения PowerShell по умолчанию блокирует `.ps1`-обёртки npm (`npm`, `npx`, установленный через npm `bw`). Пишите `npm.cmd`, `npx.cmd`, `bw.cmd` или один раз выполните `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. MCP-клиенты запускают сервер напрямую, на конфиги клиентов это не влияет. |
+| `"$env:BITWARDENCLI_APPDATA_DIR" не является внутренней или внешней командой…`, `"Set-Content" не является…` (Windows) | Вы в **cmd.exe**, а Windows-команды написаны для PowerShell. Откройте PowerShell или перепишите: `set BITWARDENCLI_APPDATA_DIR=%USERPROFILE%\.config\vaultwarden-mcp\bw`, `bw unlock --raw > "%USERPROFILE%\.config\vaultwarden-mcp\session"` (cmd пишет обычный ASCII, это нормально). |
+| `Лексема "&&" не является допустимым разделителем операторов` / не работают переносы с `\` (Windows) | В Windows PowerShell 5.1 нет `&&` (в PowerShell 7 есть) — используйте `;` или отдельные строки. Перенос строки: `\` в bash, `` ` `` в PowerShell, `^` в cmd — не вставляйте многострочные bash-команды в PowerShell. `chmod` в Windows нет, пропустите его. |
+| Файлы, записанные через `>` в PowerShell 5.1 | `>` / `Out-File` пишут UTF-16 с BOM (PowerShell 7 — UTF-8). Сервер читает `session` и `policy.json` в UTF-16 и UTF-8 с BOM, но другие инструменты могут их не прочитать — лучше `Set-Content -Encoding ascii` или редактор. |
+| Git Bash в Windows | Команды для Linux/macOS работают, но `~` — это `/c/Users/you`, а конфигам клиентов нужны Windows-пути: передайте в `config` `--data-dir "$(cygpath -w ~/.config/vaultwarden-mcp)"` и пишите в JSON `C:\\Users\\you\\…`. `chmod 600` на NTFS ни на что не влияет. Проверенный путь — PowerShell. |
 | `vault_status` → `locked` | Файла сессии нет, он пустой или устарел. Повторите строку `bw unlock` из шага 4; файл перечитывается при каждом вызове, перезапуск не нужен. |
 | `vault_status` → `unauthenticated` | `bw` не залогинен для этого каталога. Проверьте, что `BITWARDENCLI_APPDATA_DIR` в конфиге клиента указывает на `<каталог данных>/bw`, и повторите шаг 4. |
 | `Decryption failed` / `cli_failed` при чтении | Ключ сессии не соответствует локальному состоянию `bw` (разблокировали с другим `BITWARDENCLI_APPDATA_DIR` или после смены пароля / ключа). Разблокируйте заново с правильным каталогом; если не помогло — `bw logout` и снова шаг 4. |
-| Файл сессии в UTF-16 (Windows) | `bw unlock --raw > session` в PowerShell 5.1 пишет UTF-16. Сервер его прочитает, но `bw --session` и Docker-скрипты — не всегда; перезапишите через `Set-Content -Encoding ascii`, как в шаге 4. |
 | `not_allowed` | Записи/поля нет в политике. Проверьте id и имя поля (пользовательские поля — `field:<имя>`). |
 | Новая запись сейфа не находится | Сервер сам делает `bw sync` (`VW_SYNC_INTERVAL`, по умолчанию 300 с); подождите или выполните `bw sync` вручную. |
 | `approval_declined`, хотя никто не спрашивал | Клиент в autopilot / неинтерактивном режиме и автоматически отменяет подтверждения. Используйте `approval: "never"` с узкими лимитами или интерактивный режим. |
 | `approval_unavailable` | Клиент не поддерживает elicitation. Варианты те же. |
 | Инструменты пропали после перезапуска / пересоздания контейнера | stdio-соединение клиента разорвано. Перезапустите клиент или переподключите MCP-сервер. |
 | `the port is already in use` | HTTP-порт занят другим процессом. Остановите его или задайте `VW_HTTP_PORT`. |
-| Клиент не может запустить сервер | Выполните `command` + `args` из конфига клиента в терминале: сервер должен запуститься и молча ждать. `bw` должен быть в `PATH` клиента (или задайте `BW_CLI_PATH`). |
+| Клиент не может запустить сервер | Выполните `command` + `args` из конфига клиента в терминале: сервер должен запуститься и молча ждать. `bw` должен быть в `PATH` клиента (или задайте `BW_CLI_PATH`). В Windows установленный через npm `bw.cmd` находится автоматически; `BW_CLI_PATH` может указывать на `bw.exe` или на `…\node_modules\@bitwarden\cli\build\bw.js`. |
 
 ## Документация
 

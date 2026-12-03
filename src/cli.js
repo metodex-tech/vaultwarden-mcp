@@ -8,6 +8,7 @@ import {
 } from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { describeFatalError } from "./fatal-error.js";
+import { bwCommand } from "./bw-resolve.js";
 import { runCli } from "./vault.js";
 
 const FROM_SOURCE = isSourceCheckout();
@@ -63,14 +64,23 @@ async function commandInit(argv) {
   const windows = process.platform === "win32";
   const npm = windows ? "npm.cmd" : "npm";
   const env = { ...process.env, BITWARDENCLI_APPDATA_DIR: join(dataDir, "bw") };
+  const executable = process.env.BW_CLI_PATH || "bw";
   let bwStatus;
+  let bwFound = false;
   try {
-    const version = await runCli(["--version"], { executable: process.env.BW_CLI_PATH || "bw", env, timeoutMs: 20_000 });
-    out(`✓ Bitwarden CLI ${version.trim()}`);
-    const raw = await runCli(["status"], { executable: process.env.BW_CLI_PATH || "bw", env, timeoutMs: 20_000 });
+    const { path } = bwCommand(executable, env);
+    const version = await runCli(["--version"], { executable, env, timeoutMs: 20_000 });
+    bwFound = true;
+    out(`✓ Bitwarden CLI ${version.trim()} (${path})`);
+    const raw = await runCli(["status"], { executable, env, timeoutMs: 20_000 });
     bwStatus = JSON.parse(raw)?.status;
-  } catch {
-    out(`✗ Bitwarden CLI (bw) not found. Install it: ${npm} install -g @bitwarden/cli  (or use the Docker image)`);
+  } catch (error) {
+    if (bwFound) {
+      out(`✗ bw status failed: ${error.message}`);
+    } else {
+      out(`✗ Bitwarden CLI (${executable}) not found or failed to start. Install it: ${npm} install -g @bitwarden/cli  (or use the Docker image)`);
+      if (error?.message) out(`  ${error.message}`);
+    }
   }
   if (bwStatus) out(`✓ Vault status: ${bwStatus}`);
 
@@ -80,7 +90,7 @@ async function commandInit(argv) {
     ? `$env:BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}"; `
     : `BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}" `;
   out();
-  out("Next steps:");
+  out(windows ? "Next steps (PowerShell; these commands do not work in cmd.exe):" : "Next steps:");
   if (bwStatus !== "unlocked" && bwStatus !== "locked") {
     out(`  1. Point bw at your server:   ${prefix}${bw} config server https://vault.example.com`);
     out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);

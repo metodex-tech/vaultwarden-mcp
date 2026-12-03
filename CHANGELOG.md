@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Session files written by Windows PowerShell 5.1 (`bw unlock --raw > session`, UTF-16 with BOM) and UTF-8 files with BOM are decoded correctly. `init` now suggests `Set-Content -NoNewline -Encoding ascii` on Windows.
 - Windows PowerShell's default execution policy blocks npm's `.ps1` shims (`npm.ps1 cannot be loaded`). The README's Windows steps use `npm.cmd` / `bw.cmd` and a new troubleshooting row explains the error and the `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` alternative; `init` on Windows suggests `npm.cmd`, and `bw.cmd` when an npm-installed `bw.ps1` is on `PATH`.
+- Windows: an npm-installed `bw` (`%APPDATA%\npm\bw.cmd`) was not found (`spawn bw ENOENT`), so `init` reported "bw not found" and the server could not reach the vault. `bw` is now resolved once at startup without a shell: `PATH` is searched with `PATHEXT`; an npm `bw.cmd` shim runs its JS entry (`@bitwarden/cli/build/bw.js`) with the current Node; `bw.exe` runs directly; `BW_CLI_PATH` may name an `.exe`, an npm shim or a `.js` file. Errors explain what to install or set. `init` shows the resolved path.
+- `policy.json` saved by Windows PowerShell 5.1 (UTF-16) or with a UTF-8 BOM is now read correctly instead of failing to parse.
+- README (EN/RU): Windows steps are labelled PowerShell (cmd.exe is not supported) and `init` says so on Windows; new troubleshooting rows for cmd.exe, `&&` / line continuations / `chmod` in PowerShell 5.1, `>` encoding, and Git Bash paths.
 
 ## [0.3.0] - 2026-12-02
 
