@@ -9,11 +9,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - Install and run from a git checkout without npm: `config --launch node` (default when run from a checkout) emits `node <repo>/src/cli.js serve`; `--repo DIR` overrides the checkout path.
 - Automatic `bw sync`: before `list_item_metadata` when the last sync is older than `VW_SYNC_INTERVAL` seconds (default 300, `0` disables), and once on a cache miss when reading an item. Sync failures are non-fatal.
 - README: "Finding item ids" and "give an agent one API key without revealing it" recipe; note that autopilot clients auto-cancel approval prompts.
+- "From scratch" guide for people without a vault or account (`docs/getting-started-from-scratch.md`, RU: `.ru.md`, short section in both READMEs): choosing Bitwarden cloud (US/EU, free plan) or self-hosted Vaultwarden (HTTPS required), creating the account, a test item, the personal API key, and caveats (region, `--apikey` vs. email login, master password still required for unlock, trusted-device accounts unsupported).
 
 ### Changed
 
 - Quickstart and docs use the from-source install and a locally built `vaultwarden-mcp:local` image until the npm package and GHCR image are published. `config --launch docker` and `docker-compose.yml` default to `vaultwarden-mcp:local` (compose: `VW_IMAGE` to override, `build: .`).
 - `init` lists ways to find item ids and prints the matching `config` command for how it was started.
+- Quick start and `init`: run all login steps in one terminal window and check `bw status` (`serverUrl`) right after `bw config server`, so a missing `BITWARDENCLI_APPDATA_DIR` doesn't silently send the login to bitwarden.com. New troubleshooting rows for `SSO sign-in is required` and `You are not logged in` / `"serverUrl": null`.
 - README (EN/RU) restructured around one numbered quick start with the expected result of each step, a "Troubleshooting" table and a documentation index. Reference material moved to `docs/configuration.md` (environment variables, CLI, data directory), `docs/clients.md` (client snippets, launch modes) and `docs/security-model.md` (threat model, limitations, comparison); local Docker setup moved to `docs/deployment.md#local-docker`.
 
 ### Fixed
