@@ -52,7 +52,7 @@
 | 🔌 **Два транспорта** | stdio для локальных клиентов; Streamable HTTP для удалённых. |
 | 🪪 **Аутентификация HTTP** | Статический bearer-токен или OAuth 2.1 через любой OIDC-провайдер (Authentik, Keycloak, Auth0, Entra ID…) с protected-resource metadata. |
 | 👥 **Многопользовательский режим** | С OIDC у каждого пользователя свой сейф, сессия, политика и состояние Bitwarden CLI. *Экспериментально.* |
-| 📦 **Легко запустить** | `npx`, Docker-образ (Bitwarden CLI внутри), `docker compose` или forced command по SSH. |
+| 📦 **Легко запустить** | Из git-клона с Node.js, Docker-образ (Bitwarden CLI внутри), `docker compose` или forced command по SSH. |
 | 🧰 **CLI для настройки** | `init` готовит каталог данных; `config <client>` печатает готовый конфиг клиента. |
 
 ## Как это устроено
@@ -91,15 +91,20 @@ flowchart LR
 
 ## Быстрый старт
 
-Нужно: аккаунт Vaultwarden или Bitwarden, [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (в Vaultwarden: *Settings → Security → Keys*) и либо Node.js ≥ 20 + `bw` (`npm i -g @bitwarden/cli`), либо Docker.
+Нужно: аккаунт Vaultwarden или Bitwarden, [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (в Vaultwarden: *Settings → Security → Keys*), `git` и либо Node.js ≥ 20 + `bw` (`npm i -g @bitwarden/cli`), либо Docker.
 
-### Вариант A — локально через npx (stdio)
+> [!NOTE]
+> **Пока не опубликовано.** npm-пакета и публичного образа в GHCR ещё нет, поэтому `npx vaultwarden-mcp` и `docker pull ghcr.io/...` не работают. Ставьте из исходников (ниже) или соберите образ локально. После публикации `node /path/to/vaultwarden-mcp/src/cli.js` превращается в `npx -y vaultwarden-mcp`, `--launch node` — в `--launch npx`, а `vaultwarden-mcp:local` — в `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+
+### Вариант A — локально из исходников (stdio)
 
 ```bash
-npx -y vaultwarden-mcp init        # создаёт ~/.config/vaultwarden-mcp и печатает дальнейшие шаги
+git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
+npm ci --omit=dev
+node src/cli.js init               # создаёт ~/.config/vaultwarden-mcp и печатает шаги для вашей ОС
 ```
 
-`init` выводит точные команды для вашей ОС. По сути это:
+`init` выводит точные команды для вашей ОС. В Linux/macOS по сути это:
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR=~/.config/vaultwarden-mcp/bw
@@ -108,23 +113,32 @@ bw login --apikey
 bw unlock --raw > ~/.config/vaultwarden-mcp/session && chmod 600 ~/.config/vaultwarden-mcp/session
 ```
 
-Затем разрешите нужные поля в `~/.config/vaultwarden-mcp/policy.json` (см. [Политика](#политика)) и получите конфиг для своего клиента:
+В Windows PowerShell сохраняйте ключ так: `bw unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"` (обычный `>` в PowerShell 5.1 пишет UTF-16; сервер понимает и это, но ASCII надёжнее).
+
+Затем разрешите нужные поля в `~/.config/vaultwarden-mcp/policy.json` (см. [Политика](#политика) и [Где взять id записей](#где-взять-id-записей)) и получите конфиг для своего клиента:
 
 ```bash
-npx -y vaultwarden-mcp config claude-desktop
+node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 ```
+
+Из клона `config` по умолчанию использует `--launch node`: клиент запускает `node /path/to/vaultwarden-mcp/src/cli.js serve`. Не перемещайте клон (или укажите `--repo DIR`). При желании `npm install -g .` добавит команду `vaultwarden-mcp` в `PATH`.
 
 ### Вариант B — локально через Docker (stdio)
 
-Тот же каталог данных, но `bw` работает внутри образа — ставить ничего, кроме Docker, не нужно:
+Тот же каталог данных, но `bw` работает внутри образа — ставить ничего, кроме Docker и git, не нужно:
 
 ```bash
+git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
+docker build -t vaultwarden-mcp:local .
+
 docker run --rm -it -v ~/.config/vaultwarden-mcp:/data -e BITWARDENCLI_APPDATA_DIR=/data/bw \
-  --entrypoint sh ghcr.io/metodex-tech/vaultwarden-mcp:latest -c \
+  --entrypoint sh vaultwarden-mcp:local -c \
   'bw config server https://vault.example.com && bw login --apikey && bw unlock --raw > /data/session'
 
-npx -y vaultwarden-mcp config cursor --launch docker
+docker run --rm vaultwarden-mcp:local config cursor --launch docker --data-dir ~/.config/vaultwarden-mcp
 ```
+
+Файл `~/.config/vaultwarden-mcp/policy.json` создайте сами (за основу возьмите [examples/policy.example.json](examples/policy.example.json)) или через `node src/cli.js init`, если есть Node.js. Сгенерированный конфиг запускает `docker run -i --rm ... vaultwarden-mcp:local`; другой тег — через `--image`.
 
 ### Вариант C — удалённый сервер по HTTP (docker compose)
 
@@ -134,6 +148,7 @@ npx -y vaultwarden-mcp config cursor --launch docker
 git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
 cp .env.example .env               # выберите VW_AUTH=token или oidc, задайте VW_PUBLIC_URL
 mkdir -p data && sudo chown 1000:1000 data
+docker compose build               # собирает vaultwarden-mcp:local из этого клона
 docker compose run --rm --entrypoint bw vaultwarden-mcp config server https://vault.example.com
 docker compose run --rm --entrypoint bw vaultwarden-mcp login --apikey
 docker compose run --rm --entrypoint sh vaultwarden-mcp -c 'bw unlock --raw > /data/session'
@@ -151,12 +166,49 @@ curl -s http://127.0.0.1:3000/healthz
 HTTP вообще не открывается: клиент запускает `ssh`, а forced command в `authorized_keys` стартует сервер внутри постоянно работающего контейнера через `docker exec`. Это самый закрытый удалённый вариант, и он работает с любым stdio-клиентом. См. [docs/deployment.md#ssh-stdio](docs/deployment.md#ssh-stdio).
 
 ```bash
-npx -y vaultwarden-mcp config copilot --launch ssh --ssh-target mcp@vault-host.example.com
+node src/cli.js config copilot --launch ssh --ssh-target mcp@vault-host.example.com
 ```
+
+### Где взять id записей
+
+Политика ссылается на записи по id. Три способа их узнать:
+
+- Попросите агента вызвать **`list_item_metadata`** — он вернёт `id`, `name` и `type` всех записей (без значений); работает и со стартовой политикой «всё запрещено».
+- Через Bitwarden CLI: `bw list items --search github --session "$(cat ~/.config/vaultwarden-mcp/session)" | jq -r '.[] | .id + "  " + .name'` (с `BITWARDENCLI_APPDATA_DIR`, как выше).
+- Откройте запись в веб-интерфейсе сейфа: в URL есть `itemId=<id>`.
+
+Новые записи появляются после очередного `bw sync`; сервер делает его сам (см. `VW_SYNC_INTERVAL`).
+
+### Рецепт: дать агенту API-ключ, не раскрывая его
+
+1. Сохраните ключ в записи сейфа, например как пароль login-записи, и узнайте её id.
+2. Добавьте правило `use` (не `items`, чтобы `get_secret` оставался запрещён):
+
+   ```json
+   {
+     "items": {},
+     "use": {
+       "<item-id>": {
+         "password": {
+           "http": { "allowedUrls": ["https://api.example.com/v1/"], "methods": ["GET"] },
+           "approval": "never",
+           "maxUses": 100,
+           "expiresAt": "2026-12-31T23:59:59Z"
+         }
+       }
+     }
+   }
+   ```
+
+3. Скажите агенту: *«Вызови `use_secret` с id `<item-id>`, полем `password` и подставь `{{secret}}` туда, где нужен ключ»*, например `"headers": { "Authorization": "Bearer {{secret}}" }`. Агент получит ответ API с замаскированным ключом; прочитать ключ или отправить его куда-то ещё он не может. Задайте `VW_STATE_DIR`, чтобы `maxUses` переживал перезапуски.
+
+Если хотите подтверждать каждый вызов, используйте `"approval": "always"` — но учтите замечание про автопилот в разделе [Политика](#политика).
 
 ## Подключение клиентов
 
-`vaultwarden-mcp config <client>` печатает фрагмент конфига и подсказывает, куда его положить. Клиенты: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`, `generic`. Способы запуска: `--launch npx|docker|ssh|http`.
+`config <client>` (из клона — `node src/cli.js config ...`) печатает фрагмент конфига и подсказывает, куда его положить. Клиенты: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`, `generic`. Способы запуска: `--launch node|npx|docker|ssh|http` (`npx` — только после публикации npm-пакета).
+
+В примерах ниже `/path/to/vaultwarden-mcp` — ваш клон; после публикации замените `node /path/to/vaultwarden-mcp/src/cli.js serve` на `npx -y vaultwarden-mcp serve`.
 
 <details>
 <summary><b>Claude Desktop / Cursor / Copilot CLI</b> (JSON <code>mcpServers</code>)</summary>
@@ -165,8 +217,8 @@ npx -y vaultwarden-mcp config copilot --launch ssh --ssh-target mcp@vault-host.e
 {
   "mcpServers": {
     "vaultwarden": {
-      "command": "npx",
-      "args": ["-y", "vaultwarden-mcp", "serve"],
+      "command": "node",
+      "args": ["/path/to/vaultwarden-mcp/src/cli.js", "serve"],
       "env": {
         "VW_POLICY": "/home/you/.config/vaultwarden-mcp/policy.json",
         "VW_SESSION_FILE": "/home/you/.config/vaultwarden-mcp/session",
@@ -187,7 +239,7 @@ claude mcp add vaultwarden \
   -e VW_POLICY=$HOME/.config/vaultwarden-mcp/policy.json \
   -e VW_SESSION_FILE=$HOME/.config/vaultwarden-mcp/session \
   -e BITWARDENCLI_APPDATA_DIR=$HOME/.config/vaultwarden-mcp/bw \
-  -- npx -y vaultwarden-mcp serve
+  -- node /path/to/vaultwarden-mcp/src/cli.js serve
 ```
 </details>
 
@@ -199,8 +251,8 @@ claude mcp add vaultwarden \
   "servers": {
     "vaultwarden": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "vaultwarden-mcp", "serve"],
+      "command": "node",
+      "args": ["/path/to/vaultwarden-mcp/src/cli.js", "serve"],
       "env": { "VW_POLICY": "${userHome}/.config/vaultwarden-mcp/policy.json",
                "VW_SESSION_FILE": "${userHome}/.config/vaultwarden-mcp/session",
                "BITWARDENCLI_APPDATA_DIR": "${userHome}/.config/vaultwarden-mcp/bw" }
@@ -282,6 +334,9 @@ JSON-файл (по умолчанию `/policy/allowlist.json`, задаётс�
 - `use` — поля, которые можно использовать через `use_secret`, независимо от `items` (секрет может быть доступен для использования, но не для чтения).
 - `approval` — `"never"` или `"always"`; побеждает самая специфичная настройка (грант → инструмент → `VW_APPROVAL`). Неизвестное значение трактуется как `"always"`.
 
+> [!IMPORTANT]
+> Подтверждение идёт через MCP elicitation. В автопилотных/неинтерактивных режимах клиенты обычно сразу отменяют elicitation, поэтому там `approval: "always"` фактически означает «запрещено» (`approval_declined`). Для автономных агентов используйте `"never"` вместе с узкими `allowedUrls`, `maxUses` и `expiresAt`. Подробнее: [docs/policy.md](docs/policy.md#approval).
+
 Полный справочник: [docs/policy.md](docs/policy.md) · Пример: [examples/policy.example.json](examples/policy.example.json).
 
 ## Настройка
@@ -297,6 +352,7 @@ JSON-файл (по умолчанию `/policy/allowlist.json`, задаётс�
 | `VW_APPROVAL` | `never` | Режим подтверждения по умолчанию (`never` / `always`) |
 | `VW_AUDIT_LOG` | — | Дополнительно дописывать аудит (он всегда пишется в stderr) в этот файл |
 | `VW_STATE_DIR` | — | Хранить счётчики `maxUses` для `use_secret` в `use-counts.json` в этом каталоге (общие для всех процессов; в многопользовательском режиме — отдельно для каждого пользователя в `users/`). Без неё счётчики живут в памяти |
+| `VW_SYNC_INTERVAL` | `300` | Секунды между автоматическими `bw sync` (при `list_item_metadata` и при промахе по id); `0` — отключить |
 | `VW_TRANSPORT` | `stdio` | `http` — то же, что `serve --http` |
 | `VW_HTTP_HOST` / `VW_HTTP_PORT` | `127.0.0.1` / `3000` | Адрес HTTP-сервера |
 | `VW_PUBLIC_URL` | — | Внешний URL, например `https://vault-mcp.example.com` (обязателен для OIDC) |
@@ -355,7 +411,7 @@ JSON-файл (по умолчанию `/policy/allowlist.json`, задаётс�
 - [ ] `use_secret` для локальных команд (подстановка в env разрешённой команды)
 - [x] Постоянные счётчики использований (`VW_STATE_DIR`)
 - [ ] Другие способы разблокировки: Bitwarden Secrets Manager, ключ сессии, запечатанный в TPM
-- [ ] Публикация в npm, GHCR и MCP Registry
+- [ ] Публикация в npm, GHCR и MCP Registry (release-workflow и `server.json` готовы; пока ставьте из исходников)
 
 ## Разработка
 

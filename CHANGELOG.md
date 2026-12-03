@@ -4,9 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Install and run from a git checkout without npm: `config --launch node` (default when run from a checkout) emits `node <repo>/src/cli.js serve`; `--repo DIR` overrides the checkout path.
+- Automatic `bw sync`: before `list_item_metadata` when the last sync is older than `VW_SYNC_INTERVAL` seconds (default 300, `0` disables), and once on a cache miss when reading an item. Sync failures are non-fatal.
+- README: "Finding item ids" and "give an agent one API key without revealing it" recipe; note that autopilot clients auto-cancel approval prompts.
+
+### Changed
+
+- Quickstart and docs use the from-source install and a locally built `vaultwarden-mcp:local` image until the npm package and GHCR image are published. `config --launch docker` and `docker-compose.yml` default to `vaultwarden-mcp:local` (compose: `VW_IMAGE` to override, `build: .`).
+- `init` lists ways to find item ids and prints the matching `config` command for how it was started.
+
 ### Fixed
 
-- Docker image: pre-create `/bw` (default `BITWARDENCLI_APPDATA_DIR`) and `/data` owned by uid 1000, so `bw` works without a mounted volume (previously `EACCES: mkdir '/bw'`).
+- Session files written by Windows PowerShell 5.1 (`bw unlock --raw > session`, UTF-16 with BOM) and UTF-8 files with BOM are decoded correctly. `init` now suggests `Set-Content -NoNewline -Encoding ascii` on Windows.
 
 ## [0.3.0] - 2026-12-02
 
@@ -34,6 +45,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `maxUses` race: concurrent `use_secret` calls could exceed the limit; a use is now reserved synchronously and released if nothing is sent.
 - CLI fatal errors always show the error message (stack only with `VW_DEBUG`); `EADDRINUSE` and other listen errors explain how to pick another port (`VW_HTTP_PORT`).
 - Approval prompt: the easy-to-miss `approve` checkbox (default `false`) is replaced by a required `decision` choice (`Approve once` / `Deny`, no default) with a hint in the message. Refusals now say why: `approval_declined` (deny/decline/cancel) or `approval_unavailable` (no elicitation, timeout, client error), in both the tool error and the audit log. These replace `approval_rejected`.
+- Docker image: pre-create `/bw` (default `BITWARDENCLI_APPDATA_DIR`) and `/data` owned by uid 1000, so `bw` works without a mounted volume (previously `EACCES: mkdir '/bw'`).
 
 ### Compatibility
 

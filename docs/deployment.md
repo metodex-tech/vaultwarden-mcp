@@ -10,7 +10,7 @@ Four ways to run `vaultwarden-mcp`, from simplest to most locked-down remote set
 
 > The master password is only ever typed into `bw unlock`. The server never sees it.
 
-- [Local stdio (npx or Docker)](#local-stdio)
+- [Local stdio (from source or Docker)](#local-stdio)
 - [SSH-stdio (remote, no HTTP)](#ssh-stdio)
 - [HTTP with docker compose](#http-with-docker-compose)
 - [Reverse proxy](#reverse-proxy)
@@ -20,7 +20,18 @@ Four ways to run `vaultwarden-mcp`, from simplest to most locked-down remote set
 
 ## Local stdio
 
-See the [Quickstart](../README.md#quickstart). `vaultwarden-mcp init` creates `~/.config/vaultwarden-mcp/{policy.json,bw/}` and prints the exact login/unlock commands for your OS; `vaultwarden-mcp config <client>` prints the client snippet (`--launch npx` or `--launch docker`).
+See the [Quickstart](../README.md#quickstart). From a git checkout (`npm ci --omit=dev`), `node src/cli.js init` creates `~/.config/vaultwarden-mcp/{policy.json,bw/}` and prints the exact login/unlock commands for your OS; `node src/cli.js config <client>` prints the client snippet (`--launch node`, the default from a checkout, or `--launch docker` with a locally built `vaultwarden-mcp:local` image).
+
+> The npm package and the GHCR image are not published yet. Afterwards, `--launch npx` (`npx -y vaultwarden-mcp serve`) and `--image ghcr.io/metodex-tech/vaultwarden-mcp:latest` work as well.
+
+### Building the image
+
+```bash
+git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
+docker build -t vaultwarden-mcp:local .
+```
+
+The examples below use that local tag.
 
 ## SSH-stdio
 
@@ -43,7 +54,7 @@ sequenceDiagram
 # /opt/vaultwarden-mcp/docker-compose.yml
 services:
   vaultwarden-mcp:
-    image: ghcr.io/metodex-tech/vaultwarden-mcp:latest
+    image: vaultwarden-mcp:local        # built as in "Building the image"
     container_name: vaultwarden-mcp
     entrypoint: ["sleep", "infinity"]
     init: true
@@ -91,7 +102,7 @@ Whatever the client asks to run, sshd runs only the forced command. Membership i
 ### 3. Client config
 
 ```bash
-vaultwarden-mcp config claude-desktop --launch ssh --ssh-target mcp@vault-host.example.com
+node src/cli.js config claude-desktop --launch ssh --ssh-target mcp@vault-host.example.com
 ```
 
 which produces `"command": "ssh", "args": ["-T", "-o", "BatchMode=yes", "mcp@vault-host.example.com"]`.
@@ -100,6 +111,7 @@ Notes:
 
 - stderr of the server carries only audit lines; stdout is the MCP channel.
 - One SSH connection = one server process. To make `use_secret` `maxUses` counters survive across connections, mount a writable directory and set `VW_STATE_DIR` in the container (e.g. `-e VW_STATE_DIR=/data/state` on `docker run`, or `docker exec -i -e VW_STATE_DIR=/data/state …` in the forced command). Concurrent connections share the file under a lock. Without it, counters reset per connection.
+- Each process runs `bw sync` before its first `list_item_metadata` (then at most every `VW_SYNC_INTERVAL` seconds). If a host cron job already syncs, add `-e VW_SYNC_INTERVAL=0` to the forced command to skip it; reading an item that is not in the cache still triggers one sync.
 - `/app/src/server.js` is a stable entry point and will be kept.
 
 ## HTTP with docker compose
@@ -155,7 +167,9 @@ location / {
 
 ## Keeping the vault fresh and unlocked
 
-`bw` serves from its local cache. Sync periodically, e.g. cron on the host:
+`bw` serves from its local cache. The server runs `bw sync` itself: on `list_item_metadata` if the last sync is older than `VW_SYNC_INTERVAL` seconds (default 300), and once more when an item id is not found in the cache (at most every 30 s). A failed sync is ignored and the cache is used. `VW_SYNC_INTERVAL=0` turns this off entirely.
+
+You can also sync from outside, e.g. cron on the host:
 
 ```cron
 */15 * * * * docker exec vaultwarden-mcp sh -c 'BW_SESSION=$(cat /secrets/session) bw sync' >/dev/null 2>&1
@@ -183,7 +197,8 @@ Environment=VW_POLICY=/etc/vaultwarden-mcp/policy.json
 Environment=BITWARDENCLI_APPDATA_DIR=/var/lib/vaultwarden-mcp/bw
 Environment=VW_TRANSPORT=http
 EnvironmentFile=/etc/vaultwarden-mcp/env
-ExecStart=/usr/bin/npx -y vaultwarden-mcp serve
+ExecStart=/usr/bin/node /opt/vaultwarden-mcp/src/cli.js serve
+# after the npm package is published: ExecStart=/usr/bin/npx -y vaultwarden-mcp serve
 DynamicUser=yes
 StateDirectory=vaultwarden-mcp
 ProtectSystem=strict
