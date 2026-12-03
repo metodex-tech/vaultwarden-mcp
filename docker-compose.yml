@@ -1,13 +1,17 @@
 # HTTP deployment. Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of
 # port 3000 and set VW_PUBLIC_URL in .env. See docs/deployment.md.
 #
+# Build the image from this checkout first (the published GHCR image is not public yet):
+#   docker compose build
+#
 # One-time vault login (stores bw state in ./data/bw, session key in ./data/session):
 #   docker compose run --rm --entrypoint bw vaultwarden-mcp config server https://vault.example.com
 #   docker compose run --rm --entrypoint bw vaultwarden-mcp login --apikey
 #   docker compose run --rm --entrypoint sh vaultwarden-mcp -c 'bw unlock --raw > /data/session'
 services:
   vaultwarden-mcp:
-    image: ghcr.io/metodex-tech/vaultwarden-mcp:latest
+    # Once published: VW_IMAGE=ghcr.io/metodex-tech/vaultwarden-mcp:latest
+    image: ${VW_IMAGE:-vaultwarden-mcp:local}
     build: .
     command: ["serve", "--http"]
     init: true

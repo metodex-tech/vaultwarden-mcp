@@ -5,6 +5,8 @@ import { extname } from "node:path";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+export const DEFAULT_SYNC_INTERVAL_MS = 5 * 60_000;
+const SYNC_ON_MISS_MIN_AGE_MS = 30_000;
 const ITEM_TYPES = new Map([
   [1, "login"],
   [2, "secureNote"],
@@ -112,6 +114,26 @@ export function runCli(args, {
 }
 
 /**
+ * Decode a session key file. Windows PowerShell 5.1 redirection (`>`) writes UTF-16LE with a BOM,
+ * and some editors add a UTF-8 BOM; both must yield the same key.
+ */
+export function decodeSessionKey(buffer) {
+  let text;
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    text = buffer.subarray(2).toString("utf16le");
+  } else if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    text = Buffer.from(buffer.subarray(2)).swap16().toString("utf16le");
+  } else if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    text = buffer.subarray(3).toString("utf8");
+  } else if (buffer.length >= 2 && buffer.length % 2 === 0 && buffer[0] !== 0 && buffer[1] === 0) {
+    text = buffer.toString("utf16le");
+  } else {
+    text = buffer.toString("utf8");
+  }
+  return text.replace(/^\uFEFF/, "").replace(/\0/g, "").trim();
+}
+
+/**
  * Build a CLI runner bound to one vault identity.
  * - sessionFile: file holding a BW_SESSION key; re-read on every call so rotation needs no restart.
  * - appDataDir: BITWARDENCLI_APPDATA_DIR for this identity (multi-user mode).
@@ -123,7 +145,7 @@ export function createCliRunner({ executable, sessionFile, appDataDir, baseEnv =
     if (sessionFile) {
       let session = "";
       try {
-        session = (await readFile(sessionFile, "utf8")).trim();
+        session = decodeSessionKey(await readFile(sessionFile));
       } catch (error) {
         if (error?.code !== "ENOENT") {
           throw new VaultError("session_file_error", "The vault session file could not be read.");
@@ -197,12 +219,30 @@ function normalizeState(status) {
  * @param options.loadAllowlist  async () => policy object (re-read per call)
  * @param options.audit  (entry) => void; never receives secret values
  * @param options.defaultApproval  "never" | "always" when the policy has no approval.get_secret
+ * @param options.syncIntervalMs  run `bw sync` before listing when the last sync is older than this; 0 disables
  */
 export function createVaultService(runCommand = runCli, {
   loadAllowlist = async () => ({ items: {} }),
   audit = () => {},
   defaultApproval = "never",
+  syncIntervalMs = DEFAULT_SYNC_INTERVAL_MS,
+  now = Date.now,
 } = {}) {
+  let lastSyncAt;
+  let syncInFlight;
+
+  // Best effort: a failed sync leaves the local cache as is. Concurrent callers share one run.
+  function syncIfOlderThan(maxAgeMs) {
+    if (!(syncIntervalMs > 0)) return Promise.resolve(false);
+    if (syncInFlight) return syncInFlight;
+    if (lastSyncAt !== undefined && now() - lastSyncAt < maxAgeMs) return Promise.resolve(false);
+    lastSyncAt = now();
+    syncInFlight = runCommand(["sync"])
+      .then(() => true, () => false)
+      .finally(() => { syncInFlight = undefined; });
+    return syncInFlight;
+  }
+
   async function getState() {
     const status = parseJson(
       await runCommand(["status"]),
@@ -226,10 +266,18 @@ export function createVaultService(runCommand = runCli, {
       throw new VaultError("invalid_request", "Invalid item id or field.");
     }
     await requireUnlocked("reading secrets");
-    const item = parseJson(
-      await runCommand(["get", "item", id, "--raw"]),
-      "Bitwarden CLI returned an invalid item.",
-    );
+    let output;
+    try {
+      output = await runCommand(["get", "item", id, "--raw"]);
+    } catch (error) {
+      // The item may have been added after the last sync: refresh once and retry.
+      if (!(error instanceof VaultError && error.code === "cli_failed")
+        || !(await syncIfOlderThan(Math.min(syncIntervalMs, SYNC_ON_MISS_MIN_AGE_MS)))) {
+        throw error;
+      }
+      output = await runCommand(["get", "item", id, "--raw"]);
+    }
+    const item = parseJson(output, "Bitwarden CLI returned an invalid item.");
     if (item?.id !== id) {
       throw new VaultError("invalid_cli_response", "Bitwarden CLI returned an unexpected item.");
     }
@@ -283,6 +331,7 @@ export function createVaultService(runCommand = runCli, {
 
     async listItemMetadata() {
       await requireUnlocked("listing item metadata");
+      await syncIfOlderThan(syncIntervalMs);
 
       const items = parseJson(
         await runCommand(["list", "items", "--raw"]),

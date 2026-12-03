@@ -49,7 +49,7 @@ The file is re-read on every tool call — edits take effect immediately, withou
 | `sshPrivateKey`, `sshPublicKey` | SSH key items |
 | `field:<name>` | Custom field with that exact name (must be unique within the item) |
 
-Find item ids with the `list_item_metadata` tool or `bw list items | jq '.[] | {id, name}'`.
+Find item ids with the `list_item_metadata` tool, `bw list items --search <name> | jq '.[] | {id, name}'`, or the `itemId=` parameter in the web vault URL of the item. Items created after the server started appear after the next `bw sync`, which the server runs automatically (`VW_SYNC_INTERVAL`, default 300 s).
 
 ## `items` — readable fields
 

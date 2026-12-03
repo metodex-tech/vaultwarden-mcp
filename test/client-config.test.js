@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, renderClientConfig } from "../src/client-config.js";
 
 test("every client renders stdio and http configs", () => {
@@ -36,6 +38,14 @@ test("missing launch parameters and unknown clients are errors", () => {
   assert.throws(() => launchSpec({ launch: "ssh" }), /--ssh-target/);
   assert.throws(() => launchSpec({ launch: "http" }), /--url/);
   assert.throws(() => renderClientConfig("nope", launchSpec()), /Unknown client/);
+});
+
+test("node launch runs the CLI from a source checkout without npm", () => {
+  const spec = launchSpec({ launch: "node", repo: join("/opt", "vaultwarden-mcp"), dataDir: "/data" });
+  assert.equal(spec.command, "node");
+  assert.deepEqual(spec.args, [join("/opt", "vaultwarden-mcp", "src", "cli.js"), "serve"]);
+  assert.equal(spec.env.VW_SESSION_FILE, join("/data", "session"));
+  assert.ok(existsSync(launchSpec({ launch: "node" }).args[0]), "default repo is this checkout");
 });
 
 test("default data dir is a portable placeholder, not the local HOME", () => {

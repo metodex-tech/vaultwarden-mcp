@@ -52,7 +52,7 @@ Agents increasingly need credentials: an API token to call a service, a database
 | 🔌 **Two transports** | stdio for local clients; Streamable HTTP for remote clients. |
 | 🪪 **Auth for HTTP** | Static bearer token, or OAuth 2.1 via any OIDC provider (Authentik, Keycloak, Auth0, Entra ID…) with protected-resource metadata. |
 | 👥 **Multi-user** | With OIDC, each user gets their own vault session, policy and Bitwarden state. *Experimental.* |
-| 📦 **Easy to run** | `npx`, Docker image (Bitwarden CLI bundled), `docker compose`, or SSH forced command. |
+| 📦 **Easy to run** | From a git checkout with Node.js, Docker image (Bitwarden CLI bundled), `docker compose`, or SSH forced command. |
 | 🧰 **Setup CLI** | `init` prepares a data dir; `config <client>` prints a ready-to-paste client config. |
 
 ## How it works
@@ -91,15 +91,20 @@ The server drives the official [Bitwarden CLI](https://bitwarden.com/help/cli/) 
 
 ## Quickstart
 
-You need: a Vaultwarden or Bitwarden account, a [personal API key](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), and either Node.js ≥ 20 + `bw` (`npm i -g @bitwarden/cli`) or Docker.
+You need: a Vaultwarden or Bitwarden account, a [personal API key](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), `git`, and either Node.js ≥ 20 + `bw` (`npm i -g @bitwarden/cli`) or Docker.
 
-### Option A — local, with npx (stdio)
+> [!NOTE]
+> **Not published yet.** The npm package and the public GHCR image are not available yet, so `npx vaultwarden-mcp` and `docker pull ghcr.io/...` don't work. Install from source (below) or build the image locally. Once they are published, `node /path/to/vaultwarden-mcp/src/cli.js` becomes `npx -y vaultwarden-mcp`, `--launch node` becomes `--launch npx`, and `vaultwarden-mcp:local` becomes `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+
+### Option A — local, from source (stdio)
 
 ```bash
-npx -y vaultwarden-mcp init        # creates ~/.config/vaultwarden-mcp and prints the next steps
+git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
+npm ci --omit=dev
+node src/cli.js init               # creates ~/.config/vaultwarden-mcp and prints the next steps for your OS
 ```
 
-`init` prints the exact commands for your OS. They boil down to:
+`init` prints the exact commands for your OS. On Linux/macOS they boil down to:
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR=~/.config/vaultwarden-mcp/bw
@@ -108,23 +113,32 @@ bw login --apikey
 bw unlock --raw > ~/.config/vaultwarden-mcp/session && chmod 600 ~/.config/vaultwarden-mcp/session
 ```
 
-Then allow some fields in `~/.config/vaultwarden-mcp/policy.json` (see [Policy](#policy)) and print a config for your client:
+On Windows PowerShell, write the session key with `bw unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"` (plain `>` in PowerShell 5.1 writes UTF-16; the server accepts that too, but ASCII is safest).
+
+Then allow some fields in `~/.config/vaultwarden-mcp/policy.json` (see [Policy](#policy) and [Finding item ids](#finding-item-ids)) and print a config for your client:
 
 ```bash
-npx -y vaultwarden-mcp config claude-desktop
+node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 ```
+
+From a checkout, `config` defaults to `--launch node`: the client runs `node /path/to/vaultwarden-mcp/src/cli.js serve`. Keep the checkout where it is (or pass `--repo DIR`). Optionally, `npm install -g .` puts a `vaultwarden-mcp` command on your `PATH`.
 
 ### Option B — local, with Docker (stdio)
 
-Same data directory, but `bw` runs inside the image — nothing to install except Docker:
+Same data directory, but `bw` runs inside the image — nothing to install except Docker and git:
 
 ```bash
+git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
+docker build -t vaultwarden-mcp:local .
+
 docker run --rm -it -v ~/.config/vaultwarden-mcp:/data -e BITWARDENCLI_APPDATA_DIR=/data/bw \
-  --entrypoint sh ghcr.io/metodex-tech/vaultwarden-mcp:latest -c \
+  --entrypoint sh vaultwarden-mcp:local -c \
   'bw config server https://vault.example.com && bw login --apikey && bw unlock --raw > /data/session'
 
-npx -y vaultwarden-mcp config cursor --launch docker
+docker run --rm vaultwarden-mcp:local config cursor --launch docker --data-dir ~/.config/vaultwarden-mcp
 ```
+
+Create `~/.config/vaultwarden-mcp/policy.json` yourself (start from [examples/policy.example.json](examples/policy.example.json)) or with `node src/cli.js init` if you have Node.js. The generated config runs `docker run -i --rm ... vaultwarden-mcp:local`; pass `--image` to use another tag.
 
 ### Option C — remote server, over HTTP (docker compose)
 
@@ -134,6 +148,7 @@ For ChatGPT / Claude.ai connectors or a shared team server:
 git clone https://github.com/metodex-tech/vaultwarden-mcp && cd vaultwarden-mcp
 cp .env.example .env               # choose VW_AUTH=token or oidc, set VW_PUBLIC_URL
 mkdir -p data && sudo chown 1000:1000 data
+docker compose build               # builds vaultwarden-mcp:local from this checkout
 docker compose run --rm --entrypoint bw vaultwarden-mcp config server https://vault.example.com
 docker compose run --rm --entrypoint bw vaultwarden-mcp login --apikey
 docker compose run --rm --entrypoint sh vaultwarden-mcp -c 'bw unlock --raw > /data/session'
@@ -151,12 +166,49 @@ Put a TLS reverse proxy in front of port 3000. Details, OIDC and multi-user setu
 No HTTP exposed at all: the client runs `ssh`, and an `authorized_keys` forced command starts the server inside a long-running container with `docker exec`. This is the most locked-down remote setup and works with every stdio client. See [docs/deployment.md#ssh-stdio](docs/deployment.md#ssh-stdio).
 
 ```bash
-npx -y vaultwarden-mcp config copilot --launch ssh --ssh-target mcp@vault-host.example.com
+node src/cli.js config copilot --launch ssh --ssh-target mcp@vault-host.example.com
 ```
+
+### Finding item ids
+
+The policy refers to items by id. Three ways to get them:
+
+- Ask the agent to call **`list_item_metadata`** — it returns `id`, `name` and `type` of every item (no values) and works with the starter deny-all policy.
+- Use the Bitwarden CLI: `bw list items --search github --session "$(cat ~/.config/vaultwarden-mcp/session)" | jq -r '.[] | .id + "  " + .name'` (set `BITWARDENCLI_APPDATA_DIR` as above).
+- Open the item in the web vault: the URL contains `itemId=<id>`.
+
+New items show up after the next `bw sync`; the server runs it automatically (see `VW_SYNC_INTERVAL`).
+
+### Recipe: give an agent one API key without revealing it
+
+1. Store the key in a vault item, e.g. as the password of a login item, and get its id.
+2. Add a `use` rule (not an `items` entry, so `get_secret` stays denied):
+
+   ```json
+   {
+     "items": {},
+     "use": {
+       "<item-id>": {
+         "password": {
+           "http": { "allowedUrls": ["https://api.example.com/v1/"], "methods": ["GET"] },
+           "approval": "never",
+           "maxUses": 100,
+           "expiresAt": "2026-12-31T23:59:59Z"
+         }
+       }
+     }
+   }
+   ```
+
+3. Tell the agent: *“Call `use_secret` with id `<item-id>`, field `password`, and put `{{secret}}` where the key goes”*, e.g. `"headers": { "Authorization": "Bearer {{secret}}" }`. It gets the API response with the key masked; it can't read the key or send it anywhere else. Set `VW_STATE_DIR` so `maxUses` survives restarts.
+
+Use `"approval": "always"` instead if you want to confirm every call — but see the note about autopilot modes in [Policy](#policy).
 
 ## Connecting clients
 
-`vaultwarden-mcp config <client>` prints a snippet and where to put it. Clients: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`, `generic`. Launch modes: `--launch npx|docker|ssh|http`.
+`config <client>` (run as `node src/cli.js config ...` from a checkout) prints a snippet and where to put it. Clients: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`, `generic`. Launch modes: `--launch node|npx|docker|ssh|http` (`npx` only after the npm package is published).
+
+The examples below use `/path/to/vaultwarden-mcp` for your checkout; after publishing, replace `node /path/to/vaultwarden-mcp/src/cli.js serve` with `npx -y vaultwarden-mcp serve`.
 
 <details>
 <summary><b>Claude Desktop / Cursor / Copilot CLI</b> (JSON <code>mcpServers</code>)</summary>
@@ -165,8 +217,8 @@ npx -y vaultwarden-mcp config copilot --launch ssh --ssh-target mcp@vault-host.e
 {
   "mcpServers": {
     "vaultwarden": {
-      "command": "npx",
-      "args": ["-y", "vaultwarden-mcp", "serve"],
+      "command": "node",
+      "args": ["/path/to/vaultwarden-mcp/src/cli.js", "serve"],
       "env": {
         "VW_POLICY": "/home/you/.config/vaultwarden-mcp/policy.json",
         "VW_SESSION_FILE": "/home/you/.config/vaultwarden-mcp/session",
@@ -187,7 +239,7 @@ claude mcp add vaultwarden \
   -e VW_POLICY=$HOME/.config/vaultwarden-mcp/policy.json \
   -e VW_SESSION_FILE=$HOME/.config/vaultwarden-mcp/session \
   -e BITWARDENCLI_APPDATA_DIR=$HOME/.config/vaultwarden-mcp/bw \
-  -- npx -y vaultwarden-mcp serve
+  -- node /path/to/vaultwarden-mcp/src/cli.js serve
 ```
 </details>
 
@@ -199,8 +251,8 @@ claude mcp add vaultwarden \
   "servers": {
     "vaultwarden": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "vaultwarden-mcp", "serve"],
+      "command": "node",
+      "args": ["/path/to/vaultwarden-mcp/src/cli.js", "serve"],
       "env": { "VW_POLICY": "${userHome}/.config/vaultwarden-mcp/policy.json",
                "VW_SESSION_FILE": "${userHome}/.config/vaultwarden-mcp/session",
                "BITWARDENCLI_APPDATA_DIR": "${userHome}/.config/vaultwarden-mcp/bw" }
@@ -282,6 +334,9 @@ A JSON file (default `/policy/allowlist.json`, set with `VW_POLICY`). Missing fi
 - `use` — fields usable via `use_secret`, independently of `items` (a secret can be usable but not readable).
 - `approval` — `"never"` or `"always"`; the most specific setting wins (per-grant → per-tool → `VW_APPROVAL`). Unknown values fail closed to `"always"`.
 
+> [!IMPORTANT]
+> Approval uses MCP elicitation: the client shows a form, you pick **Approve once** and press Accept. In autopilot / non-interactive modes clients usually **auto-cancel** elicitation, so with `approval: "always"` every call is denied (`approval_declined`); clients without elicitation get `approval_unavailable`. For unattended agents use `approval: "never"` with tight `allowedUrls`, `maxUses` and `expiresAt`. See [docs/policy.md](docs/policy.md#approval).
+
 Full reference: [docs/policy.md](docs/policy.md) · Example: [examples/policy.example.json](examples/policy.example.json).
 
 ## Configuration
@@ -297,6 +352,7 @@ All configuration is via environment variables (see [.env.example](.env.example)
 | `VW_APPROVAL` | `never` | Default approval mode (`never` / `always`) |
 | `VW_AUDIT_LOG` | — | Also append audit JSON lines (always written to stderr) to this file |
 | `VW_STATE_DIR` | — | Persist `use_secret` `maxUses` counters in `use-counts.json` here (shared by all processes; per user under `users/` in multi-user mode). Without it, counters live in memory |
+| `VW_SYNC_INTERVAL` | `300` | Seconds between automatic `bw sync` runs (on `list_item_metadata`, and on a cache miss when reading an item). `0` disables it — e.g. if a cron job already syncs |
 | `VW_TRANSPORT` | `stdio` | `http` is equivalent to `serve --http` |
 | `VW_HTTP_HOST` / `VW_HTTP_PORT` | `127.0.0.1` / `3000` | HTTP listen address |
 | `VW_PUBLIC_URL` | — | External base URL, e.g. `https://vault-mcp.example.com` (required for OIDC) |
@@ -355,7 +411,7 @@ They are complementary: use Bitwarden's server for vault administration, this on
 - [ ] `use_secret` for local commands (inject into env of an allowlisted command)
 - [x] Persistent use counters (`VW_STATE_DIR`)
 - [ ] Additional unlock providers: Bitwarden Secrets Manager, TPM-sealed session key
-- [ ] Publish to npm, GHCR and the MCP Registry
+- [ ] Publish to npm, GHCR and the MCP Registry (release workflows and `server.json` are ready; until then install from source)
 
 ## Development
 

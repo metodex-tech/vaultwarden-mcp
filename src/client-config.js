@@ -1,9 +1,20 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const CLIENTS = ["copilot", "claude-desktop", "claude-code", "cursor", "vscode", "codex", "generic"];
-export const LAUNCH_MODES = ["npx", "docker", "ssh", "http"];
-export const DEFAULT_IMAGE = "ghcr.io/metodex-tech/vaultwarden-mcp:latest";
+export const LAUNCH_MODES = ["node", "npx", "docker", "ssh", "http"];
+// Built locally with `docker build -t vaultwarden-mcp:local .` (or `docker compose build`).
+export const DEFAULT_IMAGE = "vaultwarden-mcp:local";
+export const PUBLISHED_IMAGE = "ghcr.io/metodex-tech/vaultwarden-mcp:latest";
+/** Root of the package this code runs from (a git checkout when run from source). */
+export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
+
+/** True when running from a git checkout (`.git` is a dir, or a file in worktrees) rather than an npm install. */
+export function isSourceCheckout(root = PACKAGE_ROOT) {
+  return existsSync(join(root, ".git"));
+}
 export const DEFAULT_DATA_DIR = join(homedir(), ".config", "vaultwarden-mcp");
 export const DATA_DIR_PLACEHOLDER = "<DATA_DIR>";
 const TOKEN_PLACEHOLDER = "<VW_HTTP_TOKEN>";
@@ -17,19 +28,20 @@ function dataPath(dataDir, name) {
  * Describe how a client starts/reaches the server, independent of client format.
  * Returns { kind: "stdio", command, args, env } or { kind: "http", url, headers }.
  */
-export function launchSpec({ launch = "npx", dataDir = DATA_DIR_PLACEHOLDER, image = DEFAULT_IMAGE, sshTarget, url, auth = "token" } = {}) {
+export function launchSpec({
+  launch = "npx", dataDir = DATA_DIR_PLACEHOLDER, image = DEFAULT_IMAGE, repo = PACKAGE_ROOT, sshTarget, url, auth = "token",
+} = {}) {
+  const localEnv = () => ({
+    VW_POLICY: dataPath(dataDir, "policy.json"),
+    VW_SESSION_FILE: dataPath(dataDir, "session"),
+    BITWARDENCLI_APPDATA_DIR: dataPath(dataDir, "bw"),
+  });
   switch (launch) {
+    case "node":
+      // From a source checkout: works before/without the npm package.
+      return { kind: "stdio", command: "node", args: [join(repo, "src", "cli.js"), "serve"], env: localEnv() };
     case "npx":
-      return {
-        kind: "stdio",
-        command: "npx",
-        args: ["-y", "vaultwarden-mcp", "serve"],
-        env: {
-          VW_POLICY: dataPath(dataDir, "policy.json"),
-          VW_SESSION_FILE: dataPath(dataDir, "session"),
-          BITWARDENCLI_APPDATA_DIR: dataPath(dataDir, "bw"),
-        },
-      };
+      return { kind: "stdio", command: "npx", args: ["-y", "vaultwarden-mcp", "serve"], env: localEnv() };
     case "docker":
       return {
         kind: "stdio",

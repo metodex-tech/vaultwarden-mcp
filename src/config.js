@@ -38,12 +38,17 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new ConfigError("VW_HTTP_PORT must be a port number.");
   }
+  const syncInterval = env.VW_SYNC_INTERVAL === undefined || env.VW_SYNC_INTERVAL === "" ? 300 : Number(env.VW_SYNC_INTERVAL);
+  if (!Number.isInteger(syncInterval) || syncInterval < 0) {
+    throw new ConfigError("VW_SYNC_INTERVAL must be a number of seconds (0 disables bw sync).");
+  }
   return {
     bwCli: env.BW_CLI_PATH || "bw",
     policyPath: env.VW_POLICY || env.VW_ALLOWLIST || "/policy/allowlist.json",
     sessionFile: defaultSessionFile(env),
     auditLog: env.VW_AUDIT_LOG || undefined,
     stateDir: env.VW_STATE_DIR || undefined,
+    syncIntervalMs: syncInterval * 1000,
     approval,
     http: {
       host: env.VW_HTTP_HOST || "127.0.0.1",
