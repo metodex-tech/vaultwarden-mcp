@@ -36,11 +36,22 @@ Local install from source, for one person on one computer. About 10 minutes.
 
 **You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), plus `git` and [Node.js](https://nodejs.org) ≥ 20.
 
+> **Windows PowerShell:** by default scripts are disabled (ExecutionPolicy `Restricted`), so plain `npm`, `npx` and an npm-installed `bw` fail with *"npm.ps1 cannot be loaded because running scripts is disabled"*. Type `npm.cmd`, `npx.cmd` and `bw.cmd` instead (as in the Windows commands below), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
 **1. Install the Bitwarden CLI**
+
+Linux / macOS:
 
 ```bash
 npm install -g @bitwarden/cli
 bw --version
+```
+
+Windows (PowerShell):
+
+```powershell
+npm.cmd install -g @bitwarden/cli
+bw.cmd --version
 ```
 
 ✅ Prints a version, e.g. `2025.x.x`.
@@ -50,7 +61,7 @@ bw --version
 ```bash
 git clone https://github.com/metodex-tech/vaultwarden-mcp
 cd vaultwarden-mcp
-npm ci --omit=dev
+npm ci --omit=dev        # Windows PowerShell: npm.cmd ci --omit=dev
 ```
 
 ✅ Ends with `added … packages`. Keep this folder: the client will run the server from it.
@@ -78,9 +89,9 @@ Windows (PowerShell):
 
 ```powershell
 $env:BITWARDENCLI_APPDATA_DIR = "$HOME\.config\vaultwarden-mcp\bw"
-bw config server https://vault.example.com      # your Vaultwarden URL
-bw login --apikey                               # client_id + client_secret
-bw unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"
+bw.cmd config server https://vault.example.com  # your Vaultwarden URL
+bw.cmd login --apikey                           # client_id + client_secret
+bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"
 ```
 
 ✅ `bw login` says `You are logged in!`; `bw unlock` asks for the master password and prints nothing. The `session` file now holds the session key — the server never sees your master password.
@@ -169,6 +180,7 @@ Full reference: [docs/policy.md](docs/policy.md) · Example: [examples/policy.ex
 
 | Symptom | Fix |
 |---|---|
+| `npm.ps1 cannot be loaded because running scripts is disabled` (Windows) | PowerShell's default execution policy blocks npm's `.ps1` shims (`npm`, `npx`, npm-installed `bw`). Use `npm.cmd`, `npx.cmd`, `bw.cmd`, or run once `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. MCP clients start the server directly, so client configs are not affected. |
 | `vault_status` → `locked` | The session file is missing, empty or expired. Repeat the `bw unlock` line from step 4; the file is re-read on every call, no restart needed. |
 | `vault_status` → `unauthenticated` | `bw` isn't logged in for this data dir. Check that `BITWARDENCLI_APPDATA_DIR` in the client config points to `<data dir>/bw`, then repeat step 4. |
 | `Decryption failed` / `cli_failed` on reads | The session key doesn't match the local `bw` state (unlocked with a different `BITWARDENCLI_APPDATA_DIR`, or after a password / key change). Unlock again with the right directory; if it persists, `bw logout`, then repeat step 4. |
@@ -209,6 +221,8 @@ npm run lint
 npm test                       # node --test, uses a mock bw (fixtures/mock-bw.js)
 BW_CLI_PATH=fixtures/mock-bw.js npm run smoke
 ```
+
+On Windows PowerShell use `npm.cmd` instead of `npm` (see [Troubleshooting](#troubleshooting)).
 
 PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Changes that widen what an agent can see must come with tests and a threat-model note. Security problems: please report privately, see [SECURITY.md](SECURITY.md).
 

@@ -36,11 +36,22 @@ flowchart LR
 
 **Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), а также `git` и [Node.js](https://nodejs.org) ≥ 20.
 
+> **Windows PowerShell:** по умолчанию выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
 **1. Установите Bitwarden CLI**
+
+Linux / macOS:
 
 ```bash
 npm install -g @bitwarden/cli
 bw --version
+```
+
+Windows (PowerShell):
+
+```powershell
+npm.cmd install -g @bitwarden/cli
+bw.cmd --version
 ```
 
 ✅ Печатает версию, например `2025.x.x`.
@@ -50,7 +61,7 @@ bw --version
 ```bash
 git clone https://github.com/metodex-tech/vaultwarden-mcp
 cd vaultwarden-mcp
-npm ci --omit=dev
+npm ci --omit=dev        # Windows PowerShell: npm.cmd ci --omit=dev
 ```
 
 ✅ В конце `added … packages`. Не удаляйте папку: клиент будет запускать сервер из неё.
@@ -78,9 +89,9 @@ Windows (PowerShell):
 
 ```powershell
 $env:BITWARDENCLI_APPDATA_DIR = "$HOME\.config\vaultwarden-mcp\bw"
-bw config server https://vault.example.com      # адрес вашего Vaultwarden
-bw login --apikey                               # client_id + client_secret
-bw unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"
+bw.cmd config server https://vault.example.com  # адрес вашего Vaultwarden
+bw.cmd login --apikey                           # client_id + client_secret
+bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaultwarden-mcp\session"
 ```
 
 ✅ `bw login` пишет `You are logged in!`; `bw unlock` спрашивает мастер-пароль и ничего не печатает. В файле `session` теперь ключ сессии — мастер-пароль сервер не видит никогда.
@@ -169,6 +180,7 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 
 | Симптом | Что делать |
 |---|---|
+| `Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе` (Windows) | Политика выполнения PowerShell по умолчанию блокирует `.ps1`-обёртки npm (`npm`, `npx`, установленный через npm `bw`). Пишите `npm.cmd`, `npx.cmd`, `bw.cmd` или один раз выполните `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. MCP-клиенты запускают сервер напрямую, на конфиги клиентов это не влияет. |
 | `vault_status` → `locked` | Файла сессии нет, он пустой или устарел. Повторите строку `bw unlock` из шага 4; файл перечитывается при каждом вызове, перезапуск не нужен. |
 | `vault_status` → `unauthenticated` | `bw` не залогинен для этого каталога. Проверьте, что `BITWARDENCLI_APPDATA_DIR` в конфиге клиента указывает на `<каталог данных>/bw`, и повторите шаг 4. |
 | `Decryption failed` / `cli_failed` при чтении | Ключ сессии не соответствует локальному состоянию `bw` (разблокировали с другим `BITWARDENCLI_APPDATA_DIR` или после смены пароля / ключа). Разблокируйте заново с правильным каталогом; если не помогло — `bw logout` и снова шаг 4. |
@@ -211,6 +223,8 @@ npm run lint
 npm test                       # node --test, с mock bw (fixtures/mock-bw.js)
 BW_CLI_PATH=fixtures/mock-bw.js npm run smoke
 ```
+
+В Windows PowerShell пишите `npm.cmd` вместо `npm` (см. [Частые проблемы](#частые-проблемы)).
 
 PR приветствуются — см. [CONTRIBUTING.md](CONTRIBUTING.md). Изменения, расширяющие то, что видит агент, — только с тестами и заметкой о модели угроз. Об уязвимостях сообщайте приватно, см. [SECURITY.md](SECURITY.md).
 

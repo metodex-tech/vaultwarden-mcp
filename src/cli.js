@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   CLIENTS, DATA_DIR_PLACEHOLDER, DEFAULT_DATA_DIR, DEFAULT_IMAGE, isSourceCheckout, LAUNCH_MODES, launchSpec,
-  PACKAGE_ROOT, PUBLISHED_IMAGE, renderClientConfig,
+  PACKAGE_ROOT, powershellCommand, PUBLISHED_IMAGE, renderClientConfig,
 } from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { describeFatalError } from "./fatal-error.js";
@@ -60,6 +60,8 @@ async function commandInit(argv) {
     out(`✓ Wrote starter policy (deny-all): ${policyPath}`);
   }
 
+  const windows = process.platform === "win32";
+  const npm = windows ? "npm.cmd" : "npm";
   const env = { ...process.env, BITWARDENCLI_APPDATA_DIR: join(dataDir, "bw") };
   let bwStatus;
   try {
@@ -68,31 +70,32 @@ async function commandInit(argv) {
     const raw = await runCli(["status"], { executable: process.env.BW_CLI_PATH || "bw", env, timeoutMs: 20_000 });
     bwStatus = JSON.parse(raw)?.status;
   } catch {
-    out("✗ Bitwarden CLI (bw) not found. Install it: npm install -g @bitwarden/cli  (or use the Docker image)");
+    out(`✗ Bitwarden CLI (bw) not found. Install it: ${npm} install -g @bitwarden/cli  (or use the Docker image)`);
   }
   if (bwStatus) out(`✓ Vault status: ${bwStatus}`);
 
   const sessionFile = join(dataDir, "session");
-  const prefix = process.platform === "win32"
+  const bw = windows ? powershellCommand("bw") : "bw";
+  const prefix = windows
     ? `$env:BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}"; `
     : `BITWARDENCLI_APPDATA_DIR="${join(dataDir, "bw")}" `;
   out();
   out("Next steps:");
   if (bwStatus !== "unlocked" && bwStatus !== "locked") {
-    out(`  1. Point bw at your server:   ${prefix}bw config server https://vault.example.com`);
-    out(`  2. Log in with an API key:    ${prefix}bw login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);
+    out(`  1. Point bw at your server:   ${prefix}${bw} config server https://vault.example.com`);
+    out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);
   }
-  if (process.platform === "win32") {
+  if (windows) {
     // Windows PowerShell 5.1 `>` writes UTF-16; write plain ASCII instead (the server also tolerates BOMs).
-    out(`  3. Unlock and store session:  ${prefix}bw unlock --raw | Set-Content -NoNewline -Encoding ascii "${sessionFile}"`);
+    out(`  3. Unlock and store session:  ${prefix}${bw} unlock --raw | Set-Content -NoNewline -Encoding ascii "${sessionFile}"`);
   } else {
-    out(`  3. Unlock and store session:  ${prefix}bw unlock --raw > "${sessionFile}"`);
+    out(`  3. Unlock and store session:  ${prefix}${bw} unlock --raw > "${sessionFile}"`);
     out(`                                chmod 600 "${sessionFile}"`);
   }
   out(`  4. Allow items in ${policyPath} (see docs/policy.md).`);
   out("     Item ids: ask the agent to call list_item_metadata (works with the deny-all policy), or run");
-  const readSession = process.platform === "win32" ? `(Get-Content "${sessionFile}")` : `"$(cat "${sessionFile}")"`;
-  out(`       ${prefix}bw list items --search <name> --session ${readSession}   (each item's "id" field)`);
+  const readSession = windows ? `(Get-Content "${sessionFile}")` : `"$(cat "${sessionFile}")"`;
+  out(`       ${prefix}${bw} list items --search <name> --session ${readSession}   (each item's "id" field)`);
   out("     or open the item in the web vault: the URL contains itemId=<id>.");
   out(`  5. Print a client config:     ${SELF} config copilot --data-dir "${dataDir}"   (or claude-desktop, cursor, vscode, ...)`);
 }
