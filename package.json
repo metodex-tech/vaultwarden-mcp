@@ -1,5 +1,5 @@
 {
-  "name": "vaultwarden-mcp",
+  "name": "@metodex/vaultwarden-mcp",
   "version": "0.3.0",
   "description": "Security-first MCP server for Bitwarden/Vaultwarden: allowlisted secrets, use-without-reveal, human approval, audit. Works with any MCP client over stdio or HTTP.",
   "type": "module",
@@ -30,6 +30,9 @@
     "vaultwarden-mcp": "src/cli.js"
   },
   "main": "src/server.js",
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "src",
     "README.md",

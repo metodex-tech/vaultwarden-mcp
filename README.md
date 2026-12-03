@@ -32,7 +32,7 @@ flowchart LR
 Local install from source, for one person on one computer. About 10 minutes.
 
 > [!NOTE]
-> The npm package and the Docker image are **not published yet**, so `npx vaultwarden-mcp` and `docker pull ghcr.io/…` don't work. Use the steps below.
+> The npm package and the Docker image are **not published yet**, so `npx @metodex/vaultwarden-mcp` and `docker pull ghcr.io/…` don't work. Use the steps below.
 
 **You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (it exists only in the **web vault** — your server's website opened in a browser, e.g. `https://vault.example.com` or `https://vault.bitwarden.com`; the browser extension and the apps don't have it. Path: *Settings → Security → Keys tab → View API key*, details in step 4), plus `git` and [Node.js](https://nodejs.org) ≥ 20. **No account yet?** Start with [From scratch](#from-scratch-no-vault-yet).
 
@@ -143,7 +143,7 @@ Then: create the account and a master password, turn on two-step login, add a te
 | Remote, HTTP + bearer token | Shared server, clients with Streamable HTTP | [docs/deployment.md#http-with-docker-compose](docs/deployment.md#http-with-docker-compose) |
 | Remote, HTTP + OIDC, multi-user | ChatGPT / Claude.ai connectors, a team. **Experimental:** unit-tested, not yet verified in production | [docs/oidc.md](docs/oidc.md) |
 
-After the npm package is published, `node /path/to/vaultwarden-mcp/src/cli.js` becomes `npx -y vaultwarden-mcp` (`--launch npx`); after the image is published, `vaultwarden-mcp:local` becomes `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+After the npm package is published, `node /path/to/vaultwarden-mcp/src/cli.js` becomes `npx -y @metodex/vaultwarden-mcp` (`--launch npx`); after the image is published, `vaultwarden-mcp:local` becomes `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
 
 ## Recipe: one API key, never revealed
 

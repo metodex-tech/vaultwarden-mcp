@@ -49,7 +49,7 @@ export function launchSpec({
       // From a source checkout: works before/without the npm package.
       return { kind: "stdio", command: "node", args: [join(repo, "src", "cli.js"), "serve"], env: localEnv() };
     case "npx":
-      return { kind: "stdio", command: "npx", args: ["-y", "vaultwarden-mcp", "serve"], env: localEnv() };
+      return { kind: "stdio", command: "npx", args: ["-y", "@metodex/vaultwarden-mcp", "serve"], env: localEnv() };
     case "docker":
       return {
         kind: "stdio",
