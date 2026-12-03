@@ -24,6 +24,7 @@ export function createRuntime(config, {
     loadAllowlist: loadPolicy,
     audit,
     defaultApproval: config.approval,
+    ...(config.syncIntervalMs !== undefined ? { syncIntervalMs: config.syncIntervalMs } : {}),
   });
   const secretUser = createSecretUser({
     vault,

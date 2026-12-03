@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { CLIENTS, DATA_DIR_PLACEHOLDER, DEFAULT_DATA_DIR, DEFAULT_IMAGE, LAUNCH_MODES, launchSpec, renderClientConfig } from "./client-config.js";
+import {
+  CLIENTS, DATA_DIR_PLACEHOLDER, DEFAULT_DATA_DIR, DEFAULT_IMAGE, isSourceCheckout, LAUNCH_MODES, launchSpec,
+  PACKAGE_ROOT, PUBLISHED_IMAGE, renderClientConfig,
+} from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { describeFatalError } from "./fatal-error.js";
 import { runCli } from "./vault.js";
+
+const FROM_SOURCE = isSourceCheckout();
+const DEFAULT_LAUNCH = FROM_SOURCE ? "node" : "npx";
+const SELF = FROM_SOURCE ? `node "${join(PACKAGE_ROOT, "src", "cli.js")}"` : "vaultwarden-mcp";
 
 const HELP = `vaultwarden-mcp ${VERSION} — MCP server for Vaultwarden/Bitwarden with policy-gated secret access
 
@@ -19,9 +26,12 @@ Usage:
 
 config clients: ${CLIENTS.join(", ")}
 config options:
-  --launch <${LAUNCH_MODES.join("|")}>   How the client starts/reaches the server (default: npx)
-  --data-dir DIR       Data dir used by init, for npx/docker launch (default: ${DATA_DIR_PLACEHOLDER} placeholder to replace)
-  --image IMAGE        Docker image (default: ${DEFAULT_IMAGE})
+  --launch <${LAUNCH_MODES.join("|")}>
+                       How the client starts/reaches the server (default: ${DEFAULT_LAUNCH};
+                       node = this source checkout, npx = published npm package)
+  --repo DIR           Source checkout for --launch node (default: ${PACKAGE_ROOT})
+  --data-dir DIR       Data dir used by init, for node/npx/docker launch (default: ${DATA_DIR_PLACEHOLDER} placeholder to replace)
+  --image IMAGE        Docker image (default: ${DEFAULT_IMAGE}, built locally; published: ${PUBLISHED_IMAGE})
   --ssh-target TARGET  user@host for --launch ssh (server uses an authorized_keys forced command)
   --url URL            MCP endpoint for --launch http, e.g. https://vault-mcp.example.com/mcp
   --auth <token|oauth> HTTP auth: static bearer token header, or let the client do OAuth (default: token)
@@ -72,10 +82,19 @@ async function commandInit(argv) {
     out(`  1. Point bw at your server:   ${prefix}bw config server https://vault.example.com`);
     out(`  2. Log in with an API key:    ${prefix}bw login --apikey   (key: Vaultwarden → Settings → Security → Keys)`);
   }
-  out(`  3. Unlock and store session:  ${prefix}bw unlock --raw > "${sessionFile}"`);
-  if (process.platform !== "win32") out(`                                chmod 600 "${sessionFile}"`);
-  out(`  4. Allow items in ${policyPath} (see docs/policy.md)`);
-  out(`  5. Print a client config:     vaultwarden-mcp config copilot --data-dir "${dataDir}"   (or claude-desktop, cursor, vscode, ...)`);
+  if (process.platform === "win32") {
+    // Windows PowerShell 5.1 `>` writes UTF-16; write plain ASCII instead (the server also tolerates BOMs).
+    out(`  3. Unlock and store session:  ${prefix}bw unlock --raw | Set-Content -NoNewline -Encoding ascii "${sessionFile}"`);
+  } else {
+    out(`  3. Unlock and store session:  ${prefix}bw unlock --raw > "${sessionFile}"`);
+    out(`                                chmod 600 "${sessionFile}"`);
+  }
+  out(`  4. Allow items in ${policyPath} (see docs/policy.md).`);
+  out("     Item ids: ask the agent to call list_item_metadata (works with the deny-all policy), or run");
+  const readSession = process.platform === "win32" ? `(Get-Content "${sessionFile}")` : `"$(cat "${sessionFile}")"`;
+  out(`       ${prefix}bw list items --search <name> --session ${readSession}   (each item's "id" field)`);
+  out("     or open the item in the web vault: the URL contains itemId=<id>.");
+  out(`  5. Print a client config:     ${SELF} config copilot --data-dir "${dataDir}"   (or claude-desktop, cursor, vscode, ...)`);
 }
 
 function commandConfig(argv) {
@@ -83,7 +102,8 @@ function commandConfig(argv) {
     args: argv,
     allowPositionals: true,
     options: {
-      launch: { type: "string", default: "npx" },
+      launch: { type: "string", default: DEFAULT_LAUNCH },
+      repo: { type: "string" },
       "data-dir": { type: "string" },
       image: { type: "string" },
       "ssh-target": { type: "string" },
@@ -99,6 +119,7 @@ function commandConfig(argv) {
     launch: values.launch,
     dataDir: values["data-dir"] ?? DATA_DIR_PLACEHOLDER,
     image: values.image ?? DEFAULT_IMAGE,
+    repo: values.repo ? resolve(values.repo) : PACKAGE_ROOT,
     sshTarget: values["ssh-target"],
     url: values.url,
     auth: values.auth,
