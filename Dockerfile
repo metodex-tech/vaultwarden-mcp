@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim
+FROM node:25-bookworm-slim
 
 ARG BW_CLI_VERSION=2026.2.0
 LABEL org.opencontainers.image.title="vaultwarden-mcp" \
