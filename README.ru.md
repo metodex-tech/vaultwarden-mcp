@@ -34,7 +34,7 @@ flowchart LR
 > [!NOTE]
 > npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
 
-**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (только в **веб-сейфе** в браузере, не в расширении: *Настройки → Безопасность → Ключи → Показать API-ключ*), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
+**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (он есть только в **веб-сейфе** — это сайт вашего сервера, открытый в браузере, например `https://vault.example.com` или `https://vault.bitwarden.com`; в расширении браузера и в приложениях его нет. Путь: *Настройки → Безопасность → вкладка «Ключи» → «Показать API-ключ»*, подробнее — в шаге 4), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
 
 > **Windows:** выполняйте Windows-команды ниже в **PowerShell** (Windows PowerShell 5.1 или PowerShell 7) — в них используются `$env:`, `$HOME` и `Set-Content`, которые **не работают в cmd.exe**; про Git Bash см. [Частые проблемы](#частые-проблемы). По умолчанию в PowerShell выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -101,7 +101,7 @@ bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaul
 
 Адрес сервера: адрес вашего Vaultwarden или `https://vault.bitwarden.com` / `https://vault.bitwarden.eu` для облака Bitwarden (США / ЕС).
 
-API-ключ (`client_id` + `client_secret`) показывается **только в веб-сейфе**: откройте адрес вашего сервера в браузере. В расширении браузера и в приложениях для компьютера и телефона его нет. Путь: *Settings → Security → вкладка **Keys** → View API key*, в русском интерфейсе *Настройки → Безопасность → Ключи → Показать API-ключ*. Сайт попросит мастер-пароль.
+API-ключ (`client_id` + `client_secret`) показывается **только в веб-сейфе**: откройте адрес вашего сервера в браузере. В расширении браузера и в приложениях для компьютера и телефона его нет. Путь: *Настройки → Безопасность → вкладка **«Ключи»** → «Показать API-ключ»* (в английском интерфейсе *Settings → Security → Keys → View API key*). Сайт попросит мастер-пароль (при входе через SSO — тоже). Вы увидите `client_id` вида `user.xxxxxxxx-…` и `client_secret` — длинную случайную строку; `bw login --apikey` спросит оба.
 
 ✅ `bw status` показывает `"serverUrl":"https://vault.example.com"` — ваш сервер. Если там `null`, а вы не в облаке Bitwarden US, значит в этом окне не задана `BITWARDENCLI_APPDATA_DIR`: выполните первую строку ещё раз. `bw login` пишет `You are logged in!`; `bw unlock` спрашивает мастер-пароль и ничего не печатает. В файле `session` теперь ключ сессии — мастер-пароль сервер не видит никогда.
 
