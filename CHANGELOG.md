@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Session files written by Windows PowerShell 5.1 (`bw unlock --raw > session`, UTF-16 with BOM) and UTF-8 files with BOM are decoded correctly. `init` now suggests `Set-Content -NoNewline -Encoding ascii` on Windows.
+- Windows PowerShell's default execution policy blocks npm's `.ps1` shims (`npm.ps1 cannot be loaded`). The README's Windows steps use `npm.cmd` / `bw.cmd` and a new troubleshooting row explains the error and the `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` alternative; `init` on Windows suggests `npm.cmd`, and `bw.cmd` when an npm-installed `bw.ps1` is on `PATH`.
 
 ## [0.3.0] - 2026-12-02
 

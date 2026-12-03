@@ -16,7 +16,7 @@ Clients: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`
 | `http` | — (connects to `--url`) | Remote HTTP server; `--auth token` (default) or `--auth oauth` |
 | `npx` | `npx -y vaultwarden-mcp serve` | **After the npm package is published** |
 
-Other options: `--name` (server name in the client config, default `vaultwarden`). The examples below use `/path/to/vaultwarden-mcp` for your checkout and `~/.config/vaultwarden-mcp` for the data dir; replace both with your paths (on Windows, use `C:\\Users\\you\\...` with doubled backslashes in JSON).
+Other options: `--name` (server name in the client config, default `vaultwarden`). The examples below use `/path/to/vaultwarden-mcp` for your checkout and `~/.config/vaultwarden-mcp` for the data dir; replace both with your paths (on Windows, use `C:\\Users\\you\\...` with doubled backslashes in JSON). PowerShell's execution policy doesn't affect these configs — clients start the command directly; only commands you type in PowerShell need `npm.cmd` / `npx.cmd` / `bw.cmd`.
 
 ## Claude Desktop / Cursor / Copilot CLI
 

@@ -15,6 +15,14 @@ export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url)).replac
 export function isSourceCheckout(root = PACKAGE_ROOT) {
   return existsSync(join(root, ".git"));
 }
+/**
+ * Name to type for an npm-installed command in Windows PowerShell. npm creates `<name>.ps1` next to
+ * `<name>.cmd`; PowerShell prefers the .ps1, which the default execution policy (Restricted) blocks.
+ */
+export function powershellCommand(name, pathValue = process.env.PATH ?? "") {
+  const dirs = pathValue.split(";").filter(Boolean);
+  return dirs.some((dir) => existsSync(join(dir, `${name}.ps1`))) ? `${name}.cmd` : name;
+}
 export const DEFAULT_DATA_DIR = join(homedir(), ".config", "vaultwarden-mcp");
 export const DATA_DIR_PLACEHOLDER = "<DATA_DIR>";
 const TOKEN_PLACEHOLDER = "<VW_HTTP_TOKEN>";

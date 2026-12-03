@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, renderClientConfig } from "../src/client-config.js";
+import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, powershellCommand, renderClientConfig } from "../src/client-config.js";
 
 test("every client renders stdio and http configs", () => {
   const stdio = launchSpec({ launch: "npx", dataDir: "/data" });
@@ -57,4 +57,12 @@ test("default data dir is a portable placeholder, not the local HOME", () => {
   for (const spec of [npx, docker]) {
     assert.ok(!renderClientConfig("claude-desktop", spec).text.includes(homedir()));
   }
+});
+
+test("powershellCommand uses the .cmd shim when an npm .ps1 shim is on PATH", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "vw-ps-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.equal(powershellCommand("bw", `C:\\nowhere;${dir}`), "bw");
+  writeFileSync(join(dir, "bw.ps1"), "");
+  assert.equal(powershellCommand("bw", `C:\\nowhere;${dir}`), "bw.cmd");
 });
