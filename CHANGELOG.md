@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Quickstart and docs use the from-source install and a locally built `vaultwarden-mcp:local` image until the npm package and GHCR image are published. `config --launch docker` and `docker-compose.yml` default to `vaultwarden-mcp:local` (compose: `VW_IMAGE` to override, `build: .`).
 - `init` lists ways to find item ids and prints the matching `config` command for how it was started.
+- README (EN/RU) restructured around one numbered quick start with the expected result of each step, a "Troubleshooting" table and a documentation index. Reference material moved to `docs/configuration.md` (environment variables, CLI, data directory), `docs/clients.md` (client snippets, launch modes) and `docs/security-model.md` (threat model, limitations, comparison); local Docker setup moved to `docs/deployment.md#local-docker`.
 
 ### Fixed
 

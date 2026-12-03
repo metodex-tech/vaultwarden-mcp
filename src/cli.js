@@ -37,7 +37,7 @@ config options:
   --auth <token|oauth> HTTP auth: static bearer token header, or let the client do OAuth (default: token)
   --name NAME          Server name in the client config (default: vaultwarden)
 
-Configuration is via environment variables; see https://github.com/metodex-tech/vaultwarden-mcp#configuration
+Configuration is via environment variables; see https://github.com/metodex-tech/vaultwarden-mcp/blob/main/docs/configuration.md
 `;
 
 const STARTER_POLICY = {

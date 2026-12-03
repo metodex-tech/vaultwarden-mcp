@@ -33,4 +33,4 @@ Anything that lets an MCP client or a remote party:
 - Compromise of the host, the Bitwarden session key file, or the policy file.
 - Prompt injection that makes the agent call tools within its grants — that is what approval and tight grants are for.
 
-See the [threat model](README.md#security-model) for details.
+See the [threat model](docs/security-model.md) for details.
