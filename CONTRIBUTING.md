@@ -46,6 +46,6 @@ Layout:
 ## Releasing (maintainers)
 
 1. Bump `version` in `package.json` **and** `server.json` (CI checks they match), move *Unreleased* in `CHANGELOG.md` to the new version.
-2. Tag `vX.Y.Z` and push. The release workflow builds and pushes `ghcr.io/metodex-tech/vaultwarden-mcp`, and — when the repository variables `PUBLISH_NPM` / `PUBLISH_MCP_REGISTRY` are `true` — publishes to npm (secret `NPM_TOKEN`) and the MCP Registry.
+2. Tag `vX.Y.Z` and push. The release workflow builds and pushes `ghcr.io/metodex-tech/vaultwarden-mcp`, and — when the repository variables `PUBLISH_NPM` / `PUBLISH_MCP_REGISTRY` are `true` — publishes to npm (secret `NPM_TOKEN`) and the MCP Registry. The npm package is scoped (`@metodex/vaultwarden-mcp`): the `@metodex` npm organization must exist and `NPM_TOKEN` must be allowed to publish to it; the workflow runs `npm publish --provenance --access public`.
 
 By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).

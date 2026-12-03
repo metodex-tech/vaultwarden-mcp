@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The npm package is renamed to the scoped `@metodex/vaultwarden-mcp` (`npx -y @metodex/vaultwarden-mcp serve` once published); `publishConfig.access` is `public`. The command (`vaultwarden-mcp`), the MCP Registry name (`io.github.metodex-tech/vaultwarden-mcp`) and the image name are unchanged.
 - Quickstart and docs use the from-source install and a locally built `vaultwarden-mcp:local` image until the npm package and GHCR image are published. `config --launch docker` and `docker-compose.yml` default to `vaultwarden-mcp:local` (compose: `VW_IMAGE` to override, `build: .`).
 - `init` lists ways to find item ids and prints the matching `config` command for how it was started.
 - Quick start and `init`: run all login steps in one terminal window and check `bw status` (`serverUrl`) right after `bw config server`, so a missing `BITWARDENCLI_APPDATA_DIR` doesn't silently send the login to bitwarden.com. New troubleshooting rows for `SSO sign-in is required` and `You are not logged in` / `"serverUrl": null`.

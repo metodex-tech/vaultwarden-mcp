@@ -7,6 +7,7 @@ import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, powershellCommand, renderCli
 
 test("every client renders stdio and http configs", () => {
   const stdio = launchSpec({ launch: "npx", dataDir: "/data" });
+  assert.deepEqual(stdio.args, ["-y", "@metodex/vaultwarden-mcp", "serve"]);
   const http = launchSpec({ launch: "http", url: "https://vault-mcp.example.com/mcp" });
   for (const client of CLIENTS) {
     for (const spec of [stdio, http]) {

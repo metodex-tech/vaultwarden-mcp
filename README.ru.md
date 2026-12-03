@@ -32,7 +32,7 @@ flowchart LR
 Локальная установка из исходников, для одного человека на одном компьютере. Около 10 минут.
 
 > [!NOTE]
-> npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
+> npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx @metodex/vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
 
 **Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (он есть только в **веб-сейфе** — это сайт вашего сервера, открытый в браузере, например `https://vault.example.com` или `https://vault.bitwarden.com`; в расширении браузера и в приложениях его нет. Путь: *Настройки → Безопасность → вкладка «Ключи» → «Показать API-ключ»*, подробнее — в шаге 4), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
 
@@ -143,7 +143,7 @@ node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 | Удалённо, HTTP + bearer-токен | Общий сервер, клиенты со Streamable HTTP | [docs/deployment.md#http-with-docker-compose](docs/deployment.md#http-with-docker-compose) |
 | Удалённо, HTTP + OIDC, несколько пользователей | Коннекторы ChatGPT / Claude.ai, команда. **Экспериментально:** покрыто unit-тестами, в боевом развёртывании не проверено | [docs/oidc.md](docs/oidc.md) |
 
-После публикации npm-пакета `node /путь/к/vaultwarden-mcp/src/cli.js` заменяется на `npx -y vaultwarden-mcp` (`--launch npx`); после публикации образа `vaultwarden-mcp:local` — на `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+После публикации npm-пакета `node /путь/к/vaultwarden-mcp/src/cli.js` заменяется на `npx -y @metodex/vaultwarden-mcp` (`--launch npx`); после публикации образа `vaultwarden-mcp:local` — на `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
 
 ## Рецепт: один API-ключ, который агент не увидит
 
