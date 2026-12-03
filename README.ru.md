@@ -34,7 +34,7 @@ flowchart LR
 > [!NOTE]
 > npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
 
-**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (веб-сейф: *Settings → Security → Keys → View API key*), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
+**Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (он есть только в **веб-сейфе** — это сайт вашего сервера, открытый в браузере, например `https://vault.example.com` или `https://vault.bitwarden.com`; в расширении браузера и в приложениях его нет. Путь: *Настройки → Безопасность → вкладка «Ключи» → «Показать API-ключ»*, подробнее — в шаге 4), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
 
 > **Windows:** выполняйте Windows-команды ниже в **PowerShell** (Windows PowerShell 5.1 или PowerShell 7) — в них используются `$env:`, `$HOME` и `Set-Content`, которые **не работают в cmd.exe**; про Git Bash см. [Частые проблемы](#частые-проблемы). По умолчанию в PowerShell выполнение сценариев отключено (ExecutionPolicy `Restricted`), поэтому голые `npm`, `npx` и установленный через npm `bw` падают с ошибкой *«Невозможно загрузить файл npm.ps1, так как выполнение сценариев отключено в этой системе»*. Пишите `npm.cmd`, `npx.cmd` и `bw.cmd` (как в Windows-командах ниже) или один раз разрешите локальные сценарии: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -101,6 +101,8 @@ bw.cmd unlock --raw | Set-Content -NoNewline -Encoding ascii "$HOME\.config\vaul
 
 Адрес сервера: адрес вашего Vaultwarden или `https://vault.bitwarden.com` / `https://vault.bitwarden.eu` для облака Bitwarden (США / ЕС).
 
+API-ключ (`client_id` + `client_secret`) показывается **только в веб-сейфе**: откройте адрес вашего сервера в браузере. В расширении браузера и в приложениях для компьютера и телефона его нет. Путь: *Настройки → Безопасность → вкладка **«Ключи»** → «Показать API-ключ»* (в английском интерфейсе *Settings → Security → Keys → View API key*). Сайт попросит мастер-пароль (при входе через SSO — тоже). Вы увидите `client_id` вида `user.xxxxxxxx-…` и `client_secret` — длинную случайную строку; `bw login --apikey` спросит оба.
+
 ✅ `bw status` показывает `"serverUrl":"https://vault.example.com"` — ваш сервер. Если там `null`, а вы не в облаке Bitwarden US, значит в этом окне не задана `BITWARDENCLI_APPDATA_DIR`: выполните первую строку ещё раз. `bw login` пишет `You are logged in!`; `bw unlock` спрашивает мастер-пароль и ничего не печатает. В файле `session` теперь ключ сессии — мастер-пароль сервер не видит никогда.
 
 **5. Подключите ИИ-клиент**
@@ -130,7 +132,7 @@ node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 - **Облако Bitwarden** (бесплатного тарифа достаточно): создайте аккаунт на [vault.bitwarden.com](https://vault.bitwarden.com) или [vault.bitwarden.eu](https://vault.bitwarden.eu). Ничего поднимать не нужно; сервер работает с ним через официальный `bw` CLI.
 - **Свой Vaultwarden**: один Docker-контейнер, но он обязательно должен быть доступен по **HTTPS**.
 
-Дальше: создайте аккаунт и мастер-пароль, включите двухэтапный вход, добавьте тестовую запись, скопируйте персональный API-ключ (*Settings → Security → Keys → View API key*) и переходите к [быстрому старту](#быстрый-старт). Пошагово и с оговорками: [docs/getting-started-from-scratch.ru.md](docs/getting-started-from-scratch.ru.md).
+Дальше: создайте аккаунт и мастер-пароль, включите двухэтапный вход, добавьте тестовую запись, скопируйте персональный API-ключ (веб-сейф в браузере: *Настройки → Безопасность → Ключи → Показать API-ключ*) и переходите к [быстрому старту](#быстрый-старт). Пошагово и с оговорками: [docs/getting-started-from-scratch.ru.md](docs/getting-started-from-scratch.ru.md).
 
 ## Другие способы запуска
 
@@ -201,6 +203,7 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 | `Лексема "&&" не является допустимым разделителем операторов` / не работают переносы с `\` (Windows) | В Windows PowerShell 5.1 нет `&&` (в PowerShell 7 есть) — используйте `;` или отдельные строки. Перенос строки: `\` в bash, `` ` `` в PowerShell, `^` в cmd — не вставляйте многострочные bash-команды в PowerShell. `chmod` в Windows нет, пропустите его. |
 | Файлы, записанные через `>` в PowerShell 5.1 | `>` / `Out-File` пишут UTF-16 с BOM (PowerShell 7 — UTF-8). Сервер читает `session` и `policy.json` в UTF-16 и UTF-8 с BOM, но другие инструменты могут их не прочитать — лучше `Set-Content -Encoding ascii` или редактор. |
 | Git Bash в Windows | Команды для Linux/macOS работают, но `~` — это `/c/Users/you`, а конфигам клиентов нужны Windows-пути: передайте в `config` `--data-dir "$(cygpath -w ~/.config/vaultwarden-mcp)"` и пишите в JSON `C:\\Users\\you\\…`. `chmod 600` на NTFS ни на что не влияет. Проверенный путь — PowerShell. |
+| Не могу найти «Показать API-ключ» (*View API key*) | Скорее всего, вы ищете в расширении браузера или в приложении для компьютера. Ключ есть только в **веб-сейфе**: откройте адрес вашего сервера в браузере, затем *Настройки → Безопасность → Ключи* (последняя вкладка) → *Показать API-ключ*. |
 | `bw login` → `SSO sign-in is required` | Сначала `bw status`: если `serverUrl` — не ваш сервер, `bw` обращается к другому (см. следующую строку). Если ваш — аккаунт состоит в организации, где обязателен SSO: войдите по API-ключу (`bw login --apikey` работает и в этом случае) или через `bw login --sso`. |
 | `You are not logged in` сразу после входа, или `bw status` показывает `"serverUrl": null` | В **этом** окне терминала не задана `BITWARDENCLI_APPDATA_DIR`, и `bw` использует профиль по умолчанию (bitwarden.com). Задайте её снова в том же окне (шаг 4, первая строка), проверьте `bw status`, затем войдите и разблокируйте в этом же окне. |
 | `vault_status` → `locked` | Файла сессии нет, он пустой или устарел. Повторите строку `bw unlock` из шага 4; файл перечитывается при каждом вызове, перезапуск не нужен. |

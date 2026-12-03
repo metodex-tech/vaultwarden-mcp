@@ -30,6 +30,8 @@ docker run -d --name vaultwarden --restart unless-stopped \
 
 ## 2. Create the account
 
+> **What "web vault" means.** It's your server's website, opened in a regular browser at its address: `https://vault.bitwarden.com`, `https://vault.bitwarden.eu` or your Vaultwarden address (e.g. `https://vault.example.com`). Everything below happens there. The Bitwarden browser extension and the desktop/mobile apps are different programs and don't have these pages (in particular, the API key).
+
 1. Open the web vault: [vault.bitwarden.com](https://vault.bitwarden.com), [vault.bitwarden.eu](https://vault.bitwarden.eu) or your Vaultwarden address.
 2. Choose **Create account**, enter your email and name, confirm the email if asked.
 3. Set the **master password**. It encrypts the whole vault and **cannot be recovered** — if you forget it, the data is gone. Use a long passphrase and write it down somewhere safe offline.
@@ -47,8 +49,11 @@ You will use it to check that the agent sees the item's metadata but not its val
 
 ## 4. Get the personal API key
 
-1. *Settings → Security → Keys → **View API key*** (the web vault asks for your master password).
-2. You see `client_id` (looks like `user.xxxxxxxx-…`) and `client_secret`. Keep the window open or copy them somewhere safe: `bw login --apikey` will ask for both.
+The key is available **only in the web vault**, the site you created the account on (`https://vault.bitwarden.com`, `https://vault.bitwarden.eu` or your Vaultwarden address) opened in a browser. The browser extension and the desktop/mobile apps don't show it: "Account security" in the extension is a different page.
+
+1. Log in to the web vault and open *Settings → Security* in the left menu, then the ***Keys*** tab (the last tab at the top, after *Two-step login* and *Devices*).
+2. Click ***View API key***. The site asks you to confirm it's you: enter your **master password**. If you log in to the web vault with SSO, you still need the master password — the one you set to decrypt the vault (accounts with no master password at all get an email code instead).
+3. You see *Client ID* — `client_id` like `user.xxxxxxxx-xxxx-…` — and *Client secret* — `client_secret`, a long random string. Keep the window open or copy them somewhere safe: `bw login --apikey` will ask for both.
 
 The API key replaces email + password + two-step code **only for logging in** the CLI. To decrypt the vault (`bw unlock`) you still need the master password. Treat the key like a password; you can rotate it on the same page (*Rotate API key*), which logs out existing CLI sessions.
 

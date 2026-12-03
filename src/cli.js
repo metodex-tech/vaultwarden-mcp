@@ -97,7 +97,7 @@ async function commandInit(argv) {
     out(`  1. Point bw at your server:   ${prefix}${bw} config server https://vault.example.com`);
     out("                                (Bitwarden cloud: https://vault.bitwarden.com or https://vault.bitwarden.eu)");
     out(`     Check it:                  ${prefix}${bw} status   ("serverUrl" must be your server; null means bitwarden.com)`);
-    out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: web vault → Settings → Security → Keys → View API key)`);
+    out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: only in the web vault in a browser, not the extension: Settings → Security → Keys → View API key)`);
     out("     No account yet? See docs/getting-started-from-scratch.md");
   }
   if (windows) {
