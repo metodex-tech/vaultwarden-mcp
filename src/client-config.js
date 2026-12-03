@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 export const CLIENTS = ["copilot", "claude-desktop", "claude-code", "cursor", "vscode", "codex", "generic"];
 export const LAUNCH_MODES = ["node", "npx", "docker", "ssh", "http"];
 // Built locally with `docker build -t vaultwarden-mcp:local .` (or `docker compose build`).
+export const NPM_PACKAGE = "@metodex/vaultwarden-mcp";
 export const DEFAULT_IMAGE = "vaultwarden-mcp:local";
 export const PUBLISHED_IMAGE = "ghcr.io/metodex-tech/vaultwarden-mcp:latest";
 /** Root of the package this code runs from (a git checkout when run from source). */
@@ -22,6 +23,16 @@ export function isSourceCheckout(root = PACKAGE_ROOT) {
 export function powershellCommand(name, pathValue = process.env.PATH ?? "") {
   const dirs = pathValue.split(";").filter(Boolean);
   return dirs.some((dir) => existsSync(join(dir, `${name}.ps1`))) ? `${name}.cmd` : name;
+}
+
+/**
+ * How to invoke this CLI again in printed hints: the source checkout via node, `npx -y <package>` when
+ * started through npx (npm sets npm_command=exec), otherwise the globally installed `vaultwarden-mcp`.
+ */
+export function selfCommand({ fromSource = isSourceCheckout(), env = process.env, windows = process.platform === "win32" } = {}) {
+  if (fromSource) return `node "${join(PACKAGE_ROOT, "src", "cli.js")}"`;
+  if (env.npm_command === "exec") return `${windows ? "npx.cmd" : "npx"} -y ${NPM_PACKAGE}`;
+  return "vaultwarden-mcp";
 }
 export const DEFAULT_DATA_DIR = join(homedir(), ".config", "vaultwarden-mcp");
 export const DATA_DIR_PLACEHOLDER = "<DATA_DIR>";
@@ -49,7 +60,7 @@ export function launchSpec({
       // From a source checkout: works before/without the npm package.
       return { kind: "stdio", command: "node", args: [join(repo, "src", "cli.js"), "serve"], env: localEnv() };
     case "npx":
-      return { kind: "stdio", command: "npx", args: ["-y", "@metodex/vaultwarden-mcp", "serve"], env: localEnv() };
+      return { kind: "stdio", command: "npx", args: ["-y", NPM_PACKAGE, "serve"], env: localEnv() };
     case "docker":
       return {
         kind: "stdio",

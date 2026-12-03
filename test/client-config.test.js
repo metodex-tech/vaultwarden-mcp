@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, powershellCommand, renderClientConfig } from "../src/client-config.js";
+import {
+  CLIENTS, DATA_DIR_PLACEHOLDER, launchSpec, powershellCommand, renderClientConfig, selfCommand,
+} from "../src/client-config.js";
+
+test("selfCommand matches how the CLI was started", () => {
+  assert.match(selfCommand({ fromSource: true }), /^node ".*cli\.js"$/);
+  assert.equal(selfCommand({ fromSource: false, env: { npm_command: "exec" }, windows: false }), "npx -y @metodex/vaultwarden-mcp");
+  assert.equal(selfCommand({ fromSource: false, env: { npm_command: "exec" }, windows: true }), "npx.cmd -y @metodex/vaultwarden-mcp");
+  assert.equal(selfCommand({ fromSource: false, env: {} }), "vaultwarden-mcp");
+});
 
 test("every client renders stdio and http configs", () => {
   const stdio = launchSpec({ launch: "npx", dataDir: "/data" });

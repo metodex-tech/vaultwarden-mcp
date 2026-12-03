@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   CLIENTS, DATA_DIR_PLACEHOLDER, DEFAULT_DATA_DIR, DEFAULT_IMAGE, isSourceCheckout, LAUNCH_MODES, launchSpec,
-  PACKAGE_ROOT, powershellCommand, PUBLISHED_IMAGE, renderClientConfig,
+  PACKAGE_ROOT, powershellCommand, PUBLISHED_IMAGE, renderClientConfig, selfCommand,
 } from "./client-config.js";
 import { ConfigError, loadConfig, VERSION } from "./config.js";
 import { describeFatalError } from "./fatal-error.js";
@@ -13,7 +13,8 @@ import { runCli } from "./vault.js";
 
 const FROM_SOURCE = isSourceCheckout();
 const DEFAULT_LAUNCH = FROM_SOURCE ? "node" : "npx";
-const SELF = FROM_SOURCE ? `node "${join(PACKAGE_ROOT, "src", "cli.js")}"` : "vaultwarden-mcp";
+const SELF = selfCommand({ fromSource: FROM_SOURCE });
+const DOCS = "https://github.com/metodex-tech/vaultwarden-mcp/blob/main/docs";
 
 const HELP = `vaultwarden-mcp ${VERSION} — MCP server for Vaultwarden/Bitwarden with policy-gated secret access
 
@@ -98,7 +99,7 @@ async function commandInit(argv) {
     out("                                (Bitwarden cloud: https://vault.bitwarden.com or https://vault.bitwarden.eu)");
     out(`     Check it:                  ${prefix}${bw} status   ("serverUrl" must be your server; null means bitwarden.com)`);
     out(`  2. Log in with an API key:    ${prefix}${bw} login --apikey   (key: only in the web vault in a browser, not the extension: Settings → Security → Keys → View API key)`);
-    out("     No account yet? See docs/getting-started-from-scratch.md");
+    out(`     No account yet? See ${DOCS}/getting-started-from-scratch.md`);
   }
   if (windows) {
     // Windows PowerShell 5.1 `>` writes UTF-16; write plain ASCII instead (the server also tolerates BOMs).
@@ -107,7 +108,7 @@ async function commandInit(argv) {
     out(`  3. Unlock and store session:  ${prefix}${bw} unlock --raw > "${sessionFile}"`);
     out(`                                chmod 600 "${sessionFile}"`);
   }
-  out(`  4. Allow items in ${policyPath} (see docs/policy.md).`);
+  out(`  4. Allow items in ${policyPath} (see ${DOCS}/policy.md).`);
   out("     Item ids: ask the agent to call list_item_metadata (works with the deny-all policy), or run");
   const readSession = windows ? `(Get-Content "${sessionFile}")` : `"$(cat "${sessionFile}")"`;
   out(`       ${prefix}${bw} list items --search <name> --session ${readSession}   (each item's "id" field)`);

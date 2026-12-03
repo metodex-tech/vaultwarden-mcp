@@ -22,7 +22,7 @@ Four ways to run `vaultwarden-mcp`, from simplest to most locked-down remote set
 
 See the [Quick start](../README.md#quick-start). From a git checkout (`npm ci --omit=dev`), `node src/cli.js init` creates `~/.config/vaultwarden-mcp/{policy.json,bw/}` and prints the exact login/unlock commands for your OS; `node src/cli.js config <client>` prints the client snippet (`--launch node`, the default from a checkout, or `--launch docker` with a locally built `vaultwarden-mcp:local` image).
 
-> The npm package and the GHCR image are not published yet. Afterwards, `--launch npx` (`npx -y @metodex/vaultwarden-mcp serve`) and `--image ghcr.io/metodex-tech/vaultwarden-mcp:latest` work as well.
+> `--launch npx` (`npx -y @metodex/vaultwarden-mcp serve`) works as well. The GHCR image is not public yet; once it is, `--image ghcr.io/metodex-tech/vaultwarden-mcp:latest` works too.
 
 ### Building the image
 
@@ -218,7 +218,7 @@ Environment=BITWARDENCLI_APPDATA_DIR=/var/lib/vaultwarden-mcp/bw
 Environment=VW_TRANSPORT=http
 EnvironmentFile=/etc/vaultwarden-mcp/env
 ExecStart=/usr/bin/node /opt/vaultwarden-mcp/src/cli.js serve
-# after the npm package is published: ExecStart=/usr/bin/npx -y @metodex/vaultwarden-mcp serve
+# or from npm: ExecStart=/usr/bin/npx -y @metodex/vaultwarden-mcp serve
 DynamicUser=yes
 StateDirectory=vaultwarden-mcp
 ProtectSystem=strict

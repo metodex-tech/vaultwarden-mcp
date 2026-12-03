@@ -1,5 +1,7 @@
-# vaultwarden-mcp
+# <img src="docs/assets/logo.png" alt="" width="48" align="center"> vaultwarden-mcp
 
+[![npm](https://img.shields.io/npm/v/@metodex/vaultwarden-mcp?logo=npm)](https://www.npmjs.com/package/@metodex/vaultwarden-mcp)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.metodex--tech%2Fvaultwarden--mcp-6f42c1)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.metodex-tech/vaultwarden-mcp)
 [![CI](https://github.com/metodex-tech/vaultwarden-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/metodex-tech/vaultwarden-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](package.json)
@@ -32,7 +34,7 @@ flowchart LR
 Local install from source, for one person on one computer. About 10 minutes.
 
 > [!NOTE]
-> The npm package and the Docker image are **not published yet**, so `npx @metodex/vaultwarden-mcp` and `docker pull ghcr.io/…` don't work. Use the steps below.
+> **Prefer npm?** The package is on npm as [`@metodex/vaultwarden-mcp`](https://www.npmjs.com/package/@metodex/vaultwarden-mcp): `npm install -g @metodex/vaultwarden-mcp` (Windows: `npm.cmd`), then `vaultwarden-mcp init` instead of `node src/cli.js init` in steps 3–7 — or run it without installing via `npx -y @metodex/vaultwarden-mcp init`. The steps below install from source. The Docker image is **not public yet**: build it locally ([Other ways to run it](#other-ways-to-run-it)).
 
 **You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (it exists only in the **web vault** — your server's website opened in a browser, e.g. `https://vault.example.com` or `https://vault.bitwarden.com`; the browser extension and the apps don't have it. Path: *Settings → Security → Keys tab → View API key*, details in step 4), plus `git` and [Node.js](https://nodejs.org) ≥ 20. **No account yet?** Start with [From scratch](#from-scratch-no-vault-yet).
 
@@ -143,7 +145,7 @@ Then: create the account and a master password, turn on two-step login, add a te
 | Remote, HTTP + bearer token | Shared server, clients with Streamable HTTP | [docs/deployment.md#http-with-docker-compose](docs/deployment.md#http-with-docker-compose) |
 | Remote, HTTP + OIDC, multi-user | ChatGPT / Claude.ai connectors, a team. **Experimental:** unit-tested, not yet verified in production | [docs/oidc.md](docs/oidc.md) |
 
-After the npm package is published, `node /path/to/vaultwarden-mcp/src/cli.js` becomes `npx -y @metodex/vaultwarden-mcp` (`--launch npx`); after the image is published, `vaultwarden-mcp:local` becomes `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+Installed from npm instead of source? Use `--launch npx` (`npx -y @metodex/vaultwarden-mcp serve`) instead of `node /path/to/vaultwarden-mcp/src/cli.js`. Once the image is public, `vaultwarden-mcp:local` can become `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
 
 ## Recipe: one API key, never revealed
 
@@ -236,7 +238,8 @@ Full reference: [docs/policy.md](docs/policy.md) · Example: [examples/policy.ex
 - [ ] `use_secret` for local commands (inject into the env of an allowlisted command)
 - [x] Persistent use counters (`VW_STATE_DIR`)
 - [ ] Additional unlock providers: Bitwarden Secrets Manager, TPM-sealed session key
-- [ ] Publish to npm, GHCR and the MCP Registry (release workflows and `server.json` are ready; until then install from source)
+- [x] Publish to npm and the MCP Registry (0.3.1)
+- [ ] Public GHCR image (until then build the image locally)
 
 ## Development
 

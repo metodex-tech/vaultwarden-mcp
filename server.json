@@ -8,13 +8,13 @@
     "url": "https://github.com/metodex-tech/vaultwarden-mcp",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@metodex/vaultwarden-mcp",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "serve" }],
       "environmentVariables": [
@@ -22,16 +22,6 @@
         { "name": "VW_SESSION_FILE", "description": "Path to a file holding the bw session key", "isRequired": true },
         { "name": "BITWARDENCLI_APPDATA_DIR", "description": "bw CLI state directory (logged-in account)", "isRequired": false },
         { "name": "VW_APPROVAL", "description": "Ask the user before releasing secrets: never | always", "isRequired": false, "default": "never" }
-      ]
-    },
-    {
-      "registryType": "oci",
-      "identifier": "ghcr.io/metodex-tech/vaultwarden-mcp:0.3.0",
-      "transport": { "type": "stdio" },
-      "environmentVariables": [
-        { "name": "VW_POLICY", "description": "Path to the policy JSON inside the container", "isRequired": true },
-        { "name": "VW_SESSION_FILE", "description": "Path to the session key file inside the container", "isRequired": true },
-        { "name": "BITWARDENCLI_APPDATA_DIR", "description": "bw CLI state directory inside the container", "isRequired": false }
       ]
     }
   ]

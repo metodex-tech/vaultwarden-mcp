@@ -4,8 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-03
+
 ### Added
 
+- First release published to npm as `@metodex/vaultwarden-mcp` and listed in the MCP Registry as `io.github.metodex-tech/vaultwarden-mcp`.
+- Logo (`docs/assets/logo.png`) and GitHub social preview image (`docs/assets/social-preview.png`); README header with the logo and npm / MCP Registry badges.
 - Install and run from a git checkout without npm: `config --launch node` (default when run from a checkout) emits `node <repo>/src/cli.js serve`; `--repo DIR` overrides the checkout path.
 - Automatic `bw sync`: before `list_item_metadata` when the last sync is older than `VW_SYNC_INTERVAL` seconds (default 300, `0` disables), and once on a cache miss when reading an item. Sync failures are non-fatal.
 - README: "Finding item ids" and "give an agent one API key without revealing it" recipe; note that autopilot clients auto-cancel approval prompts.
@@ -13,6 +17,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- README and docs no longer say the npm package is unpublished: the quick start mentions `npm install -g @metodex/vaultwarden-mcp` / `npx -y @metodex/vaultwarden-mcp` as an alternative to the from-source install. The GHCR image is still not public; build it locally.
+- `server.json` lists only the npm package for now; the OCI (GHCR) package returns once the image is public.
+- `init` started via `npx` prints `npx -y @metodex/vaultwarden-mcp config …` as its next step, and links to the docs on GitHub (the docs are not in the npm package).
 - The npm package is renamed to the scoped `@metodex/vaultwarden-mcp` (`npx -y @metodex/vaultwarden-mcp serve` once published); `publishConfig.access` is `public`. The command (`vaultwarden-mcp`), the MCP Registry name (`io.github.metodex-tech/vaultwarden-mcp`) and the image name are unchanged.
 - Quickstart and docs use the from-source install and a locally built `vaultwarden-mcp:local` image until the npm package and GHCR image are published. `config --launch docker` and `docker-compose.yml` default to `vaultwarden-mcp:local` (compose: `VW_IMAGE` to override, `build: .`).
 - `init` lists ways to find item ids and prints the matching `config` command for how it was started.

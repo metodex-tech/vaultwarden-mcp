@@ -1,5 +1,7 @@
-# vaultwarden-mcp
+# <img src="docs/assets/logo.png" alt="" width="48" align="center"> vaultwarden-mcp
 
+[![npm](https://img.shields.io/npm/v/@metodex/vaultwarden-mcp?logo=npm)](https://www.npmjs.com/package/@metodex/vaultwarden-mcp)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.metodex--tech%2Fvaultwarden--mcp-6f42c1)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.metodex-tech/vaultwarden-mcp)
 [![CI](https://github.com/metodex-tech/vaultwarden-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/metodex-tech/vaultwarden-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](package.json)
@@ -32,7 +34,7 @@ flowchart LR
 Локальная установка из исходников, для одного человека на одном компьютере. Около 10 минут.
 
 > [!NOTE]
-> npm-пакет и Docker-образ **ещё не опубликованы**, поэтому `npx @metodex/vaultwarden-mcp` и `docker pull ghcr.io/…` не работают. Используйте шаги ниже.
+> **Удобнее через npm?** Пакет опубликован в npm как [`@metodex/vaultwarden-mcp`](https://www.npmjs.com/package/@metodex/vaultwarden-mcp): `npm install -g @metodex/vaultwarden-mcp` (Windows: `npm.cmd`), затем `vaultwarden-mcp init` вместо `node src/cli.js init` в шагах 3–7 — или без установки: `npx -y @metodex/vaultwarden-mcp init`. Шаги ниже ставят из исходников. Docker-образ **пока не публичный**: соберите его локально ([Другие способы запуска](#другие-способы-запуска)).
 
 **Нужно:** аккаунт Vaultwarden или Bitwarden и его [персональный API-ключ](https://bitwarden.com/help/personal-api-key/) (он есть только в **веб-сейфе** — это сайт вашего сервера, открытый в браузере, например `https://vault.example.com` или `https://vault.bitwarden.com`; в расширении браузера и в приложениях его нет. Путь: *Настройки → Безопасность → вкладка «Ключи» → «Показать API-ключ»*, подробнее — в шаге 4), а также `git` и [Node.js](https://nodejs.org) ≥ 20. **Аккаунта ещё нет?** Начните с раздела [С нуля](#с-нуля-сейфа-ещё-нет).
 
@@ -143,7 +145,7 @@ node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 | Удалённо, HTTP + bearer-токен | Общий сервер, клиенты со Streamable HTTP | [docs/deployment.md#http-with-docker-compose](docs/deployment.md#http-with-docker-compose) |
 | Удалённо, HTTP + OIDC, несколько пользователей | Коннекторы ChatGPT / Claude.ai, команда. **Экспериментально:** покрыто unit-тестами, в боевом развёртывании не проверено | [docs/oidc.md](docs/oidc.md) |
 
-После публикации npm-пакета `node /путь/к/vaultwarden-mcp/src/cli.js` заменяется на `npx -y @metodex/vaultwarden-mcp` (`--launch npx`); после публикации образа `vaultwarden-mcp:local` — на `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
+Поставили из npm, а не из исходников? Используйте `--launch npx` (`npx -y @metodex/vaultwarden-mcp serve`) вместо `node /путь/к/vaultwarden-mcp/src/cli.js`. Когда образ станет публичным, `vaultwarden-mcp:local` можно будет заменить на `ghcr.io/metodex-tech/vaultwarden-mcp:latest`.
 
 ## Рецепт: один API-ключ, который агент не увидит
 
@@ -238,7 +240,8 @@ JSON-файл (`policy.json` в каталоге данных, путь зада
 - [ ] `use_secret` для локальных команд (подстановка в env разрешённой команды)
 - [x] Постоянные счётчики использований (`VW_STATE_DIR`)
 - [ ] Другие способы разблокировки: Bitwarden Secrets Manager, ключ сессии в TPM
-- [ ] Публикация в npm, GHCR и MCP Registry (release-workflow и `server.json` готовы; до этого — установка из исходников)
+- [x] Публикация в npm и MCP Registry (0.3.1)
+- [ ] Публичный образ в GHCR (до этого — локальная сборка образа)
 
 ## Разработка
 

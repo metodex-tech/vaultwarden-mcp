@@ -57,7 +57,7 @@ Covered by unit tests, not yet verified in a production deployment. See [oidc.md
 
 ## Command line
 
-From a git checkout run `node src/cli.js <command>`; after `npm install -g .` (or once the npm package is published) the command is `vaultwarden-mcp <command>`.
+From a git checkout run `node src/cli.js <command>`; after `npm install -g @metodex/vaultwarden-mcp` (or `npm install -g .` in a checkout) the command is `vaultwarden-mcp <command>`.
 
 | Command | What it does |
 |---|---|
