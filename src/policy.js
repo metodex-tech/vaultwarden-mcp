@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { decodeText } from "./text.js";
 
 export const APPROVAL_MODES = new Set(["never", "always"]);
 
@@ -9,7 +10,7 @@ export const APPROVAL_MODES = new Set(["never", "always"]);
 export async function loadPolicyFile(path) {
   let text;
   try {
-    text = await readFile(path, "utf8");
+    text = decodeText(await readFile(path));
   } catch (error) {
     if (error?.code === "ENOENT") return { items: {} };
     throw error;

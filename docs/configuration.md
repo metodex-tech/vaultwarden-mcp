@@ -15,7 +15,7 @@ The server is configured with environment variables; the `init` and `config` com
 | `VW_POLICY` (alias `VW_ALLOWLIST`) | `/policy/allowlist.json` | Policy file path. Missing file = deny everything. See [policy.md](policy.md) |
 | `VW_SESSION_FILE` | `$CREDENTIALS_DIRECTORY/bw-session` if present | File with the `bw` session key (alternatively set `BW_SESSION`). Re-read on every call; UTF-8, UTF-16 and BOMs are accepted |
 | `BITWARDENCLI_APPDATA_DIR` | bw default | Bitwarden CLI state directory (server URL, login). The Docker image sets `/bw` |
-| `BW_CLI_PATH` | `bw` | Path to the Bitwarden CLI |
+| `BW_CLI_PATH` | `bw` | Bitwarden CLI: a name looked up in `PATH` or a path. A `.js` file runs with the current Node. On Windows `bw` is found via `PATHEXT`; `bw.exe` runs directly and an npm `bw.cmd` shim runs its JS entry (`@bitwarden/cli/build/bw.js`), never through a shell |
 | `VW_SYNC_INTERVAL` | `300` | Seconds between automatic `bw sync` runs (on `list_item_metadata`, and on a cache miss when reading an item). `0` disables it — e.g. if a cron job already syncs |
 
 ### Approval, limits and audit

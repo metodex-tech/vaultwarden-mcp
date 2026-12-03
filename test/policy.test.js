@@ -35,3 +35,15 @@ test("loadPolicyFile treats a missing file as deny-all and rejects non-objects",
   writeFileSync(bad, "[1,2]");
   await assert.rejects(loadPolicyFile(bad));
 });
+
+test("loadPolicyFile accepts files written by Windows PowerShell (UTF-8 BOM, UTF-16LE)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "vw-policy-"));
+  const json = '{"items":{"abc":["password"]}}';
+  const utf8Bom = join(dir, "utf8bom.json");
+  writeFileSync(utf8Bom, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(json)]));
+  const utf16 = join(dir, "utf16.json");
+  writeFileSync(utf16, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(json + "\r\n", "utf16le")]));
+  for (const file of [utf8Bom, utf16]) {
+    assert.deepEqual(await loadPolicyFile(file), { items: { abc: ["password"] } });
+  }
+});

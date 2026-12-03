@@ -35,7 +35,7 @@ The examples below use that local tag.
 
 ### Local Docker
 
-No Node.js or `bw` needed on the host — only Docker. The data dir is mounted at `/data`; the container runs as uid 1000 (`node`).
+No Node.js or `bw` needed on the host — only Docker. The data dir is mounted at `/data`; the container runs as uid 1000 (`node`). The commands below are for bash; in PowerShell use `` ` `` instead of `\` for line continuation, `New-Item -ItemType Directory -Force` instead of `mkdir -p`, and `"$HOME\.config\vaultwarden-mcp"` instead of `~/...` (the `sh -c '…'` part runs inside the container and stays as is).
 
 ```bash
 mkdir -p ~/.config/vaultwarden-mcp        # must be writable by uid 1000 on Linux

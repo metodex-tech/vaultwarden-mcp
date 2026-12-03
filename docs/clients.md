@@ -48,6 +48,8 @@ claude mcp add vaultwarden \
   -- node /path/to/vaultwarden-mcp/src/cli.js serve
 ```
 
+This is bash. In PowerShell, put it on one line (or end lines with `` ` `` instead of `\`), write paths as `"$HOME\.config\vaultwarden-mcp\policy.json"`, and if `claude` is blocked by the execution policy, call `claude.cmd`.
+
 ## VS Code
 
 `.vscode/mcp.json` (workspace) or the user-level MCP configuration:

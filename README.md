@@ -36,7 +36,7 @@ Local install from source, for one person on one computer. About 10 minutes.
 
 **You need:** a Vaultwarden or Bitwarden account and its [personal API key](https://bitwarden.com/help/personal-api-key/) (Vaultwarden: *Settings → Security → Keys*), plus `git` and [Node.js](https://nodejs.org) ≥ 20.
 
-> **Windows PowerShell:** by default scripts are disabled (ExecutionPolicy `Restricted`), so plain `npm`, `npx` and an npm-installed `bw` fail with *"npm.ps1 cannot be loaded because running scripts is disabled"*. Type `npm.cmd`, `npx.cmd` and `bw.cmd` instead (as in the Windows commands below), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+> **Windows:** run the Windows commands below in **PowerShell** (Windows PowerShell 5.1 or PowerShell 7) — they use `$env:`, `$HOME` and `Set-Content`, which **don't work in cmd.exe**; Git Bash: see [Troubleshooting](#troubleshooting). By default PowerShell scripts are disabled (ExecutionPolicy `Restricted`), so plain `npm`, `npx` and an npm-installed `bw` fail with *"npm.ps1 cannot be loaded because running scripts is disabled"*. Type `npm.cmd`, `npx.cmd` and `bw.cmd` instead (as in the Windows commands below), or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 **1. Install the Bitwarden CLI**
 
@@ -47,7 +47,7 @@ npm install -g @bitwarden/cli
 bw --version
 ```
 
-Windows (PowerShell):
+Windows (PowerShell, not cmd.exe):
 
 ```powershell
 npm.cmd install -g @bitwarden/cli
@@ -85,7 +85,7 @@ bw login --apikey                               # client_id + client_secret
 bw unlock --raw > ~/.config/vaultwarden-mcp/session && chmod 600 ~/.config/vaultwarden-mcp/session
 ```
 
-Windows (PowerShell):
+Windows (PowerShell, not cmd.exe):
 
 ```powershell
 $env:BITWARDENCLI_APPDATA_DIR = "$HOME\.config\vaultwarden-mcp\bw"
@@ -181,17 +181,20 @@ Full reference: [docs/policy.md](docs/policy.md) · Example: [examples/policy.ex
 | Symptom | Fix |
 |---|---|
 | `npm.ps1 cannot be loaded because running scripts is disabled` (Windows) | PowerShell's default execution policy blocks npm's `.ps1` shims (`npm`, `npx`, npm-installed `bw`). Use `npm.cmd`, `npx.cmd`, `bw.cmd`, or run once `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. MCP clients start the server directly, so client configs are not affected. |
+| `'$env:BITWARDENCLI_APPDATA_DIR' is not recognized…`, `'Set-Content' is not recognized…` (Windows) | You're in **cmd.exe**; the Windows commands are PowerShell. Open PowerShell, or translate: `set BITWARDENCLI_APPDATA_DIR=%USERPROFILE%\.config\vaultwarden-mcp\bw`, `bw unlock --raw > "%USERPROFILE%\.config\vaultwarden-mcp\session"` (cmd writes plain ASCII, which is fine). |
+| `The token '&&' is not a valid statement separator` / line breaks with `\` fail (Windows) | Windows PowerShell 5.1 has no `&&` (PowerShell 7 has); use `;` or separate lines. Line continuation is `\` in bash, `` ` `` in PowerShell, `^` in cmd — don't paste bash multi-line commands into PowerShell. `chmod` doesn't exist on Windows; skip it. |
+| Files written by `>` in PowerShell 5.1 | `>` / `Out-File` write UTF-16 with a BOM (PowerShell 7 writes UTF-8). The server reads UTF-16 and UTF-8-with-BOM `session` and `policy.json`, but other tools may not — prefer `Set-Content -Encoding ascii` / an editor. |
+| Git Bash on Windows | The Linux/macOS commands work, but `~` is `/c/Users/you`, while client configs need Windows paths: pass `--data-dir "$(cygpath -w ~/.config/vaultwarden-mcp)"` to `config` and use `C:\\Users\\you\\…` in JSON. `chmod 600` has no effect on NTFS. PowerShell is the tested path. |
 | `vault_status` → `locked` | The session file is missing, empty or expired. Repeat the `bw unlock` line from step 4; the file is re-read on every call, no restart needed. |
 | `vault_status` → `unauthenticated` | `bw` isn't logged in for this data dir. Check that `BITWARDENCLI_APPDATA_DIR` in the client config points to `<data dir>/bw`, then repeat step 4. |
 | `Decryption failed` / `cli_failed` on reads | The session key doesn't match the local `bw` state (unlocked with a different `BITWARDENCLI_APPDATA_DIR`, or after a password / key change). Unlock again with the right directory; if it persists, `bw logout`, then repeat step 4. |
-| Session file is UTF-16 (Windows) | `bw unlock --raw > session` in PowerShell 5.1 writes UTF-16. The server accepts it, but `bw --session` and Docker scripts may not — rewrite it with `Set-Content -Encoding ascii` as in step 4. |
 | `not_allowed` | The item/field isn't in the policy. Check the id and the field name (custom fields are `field:<name>`). |
 | A new vault item isn't found | The server runs `bw sync` automatically (`VW_SYNC_INTERVAL`, default 300 s); wait or run `bw sync` yourself. |
 | `approval_declined` although nobody was asked | The client runs in autopilot / non-interactive mode and auto-cancels approvals. Use `approval: "never"` with tight limits, or an interactive mode. |
 | `approval_unavailable` | The client doesn't support elicitation. Same options as above. |
 | Tools disappeared after restarting / recreating the server container | The client's stdio connection is gone. Restart the client or reconnect the MCP server. |
 | `the port is already in use` | Another process listens on the HTTP port. Stop it or set `VW_HTTP_PORT`. |
-| The client can't start the server | Run the `command` + `args` from your client config in a terminal: it must start and wait silently. `bw` must be on the client's `PATH` (or set `BW_CLI_PATH`). |
+| The client can't start the server | Run the `command` + `args` from your client config in a terminal: it must start and wait silently. `bw` must be on the client's `PATH` (or set `BW_CLI_PATH`). On Windows the npm-installed `bw.cmd` is found automatically; `BW_CLI_PATH` may point to `bw.exe` or to `…\node_modules\@bitwarden\cli\build\bw.js`. |
 
 ## Documentation
 
