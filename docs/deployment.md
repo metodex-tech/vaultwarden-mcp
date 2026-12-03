@@ -20,7 +20,7 @@ Four ways to run `vaultwarden-mcp`, from simplest to most locked-down remote set
 
 ## Local stdio
 
-See the [Quickstart](../README.md#quickstart). From a git checkout (`npm ci --omit=dev`), `node src/cli.js init` creates `~/.config/vaultwarden-mcp/{policy.json,bw/}` and prints the exact login/unlock commands for your OS; `node src/cli.js config <client>` prints the client snippet (`--launch node`, the default from a checkout, or `--launch docker` with a locally built `vaultwarden-mcp:local` image).
+See the [Quick start](../README.md#quick-start). From a git checkout (`npm ci --omit=dev`), `node src/cli.js init` creates `~/.config/vaultwarden-mcp/{policy.json,bw/}` and prints the exact login/unlock commands for your OS; `node src/cli.js config <client>` prints the client snippet (`--launch node`, the default from a checkout, or `--launch docker` with a locally built `vaultwarden-mcp:local` image).
 
 > The npm package and the GHCR image are not published yet. Afterwards, `--launch npx` (`npx -y vaultwarden-mcp serve`) and `--image ghcr.io/metodex-tech/vaultwarden-mcp:latest` work as well.
 
@@ -32,6 +32,26 @@ docker build -t vaultwarden-mcp:local .
 ```
 
 The examples below use that local tag.
+
+### Local Docker
+
+No Node.js or `bw` needed on the host — only Docker. The data dir is mounted at `/data`; the container runs as uid 1000 (`node`).
+
+```bash
+mkdir -p ~/.config/vaultwarden-mcp        # must be writable by uid 1000 on Linux
+echo '{"items":{}}' > ~/.config/vaultwarden-mcp/policy.json
+docker run --rm -it -v ~/.config/vaultwarden-mcp:/data -e BITWARDENCLI_APPDATA_DIR=/data/bw \
+  --entrypoint sh vaultwarden-mcp:local \
+  -c 'bw config server https://vault.example.com && bw login --apikey && bw unlock --raw > /data/session'
+```
+
+`policy.json` starts as deny-all; see [`examples/policy.example.json`](../examples/policy.example.json) and [policy.md](policy.md). Then print the client snippet — it runs `docker run -i --rm -v <data dir>:/data … vaultwarden-mcp:local` per session:
+
+```bash
+docker run --rm vaultwarden-mcp:local config cursor --launch docker --data-dir ~/.config/vaultwarden-mcp
+```
+
+Pass the host path to `--data-dir` (on Windows, e.g. `"$HOME\.config\vaultwarden-mcp"`). See [clients.md](clients.md) for other clients.
 
 ## SSH-stdio
 
