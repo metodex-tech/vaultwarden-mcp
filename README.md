@@ -178,6 +178,7 @@ Set `VW_STATE_DIR` so `maxUses` survives restarts. For per-call confirmation use
 |---|---|---|
 | `vault_status` | `unlocked`, `locked` or `unauthenticated` | — |
 | `list_item_metadata` | `id`, `name`, `type` of every item | — (no values) |
+| `describe_item_access(id, field)` | Inspect policy only; no vault field lookup | Current policy |
 | `get_secret(id, field)` | The value of one allowed field (`password`, `username`, `totp`, `notes`, `sshPrivateKey`, `sshPublicKey`, `field:<name>`) | `items` + approval |
 | `use_secret(id, field, request)` | The response of an HTTP request with `{{secret}}` substituted — masked | `use`: URLs, methods, `expiresAt`, `maxUses`, approval |
 
@@ -257,3 +258,5 @@ PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Changes that widen what 
 ## License
 
 [MIT](LICENSE) © metodex-tech. Not affiliated with Bitwarden, Inc. or the Vaultwarden project.
+
+[Operator workflow: use credentials without exposing them](docs/operator-workflow.md)

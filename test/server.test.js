@@ -72,6 +72,7 @@ test("stdio MCP exposes status, metadata, and allowlisted secret tools", async (
 
   const tools = await request(2, "tools/list");
   assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [
+    "describe_item_access",
     "get_secret",
     "list_item_metadata",
     "use_secret",
@@ -104,12 +105,21 @@ test("stdio MCP exposes status, metadata, and allowlisted secret tools", async (
   assert.equal(denied.isError, true);
   assert.doesNotMatch(denied.content[0].text, /hidden-note/);
 
+  const access = await request(7, "tools/call", {
+    name: "describe_item_access",
+    arguments: { id: allowedId, field: "password" },
+  });
+  assert.equal(JSON.parse(access.content[0].text).read.allowed, true);
+  assert.equal(JSON.parse(access.content[0].text).use.configured, false);
+  assert.doesNotMatch(access.content[0].text, /mock-password|hidden-note/);
+
   child.stdin.end();
   await new Promise((resolve) => child.on("close", resolve));
   const auditLines = stderr.trim().split("\n").map((line) => JSON.parse(line));
   assert.deepEqual(auditLines.map(({ field, result }) => [field, result]), [
     ["password", "granted"],
     ["notes", "denied"],
+    ["password", "described"],
   ]);
   assert.doesNotMatch(stderr, /mock-password|hidden-note/);
 });
