@@ -1,4 +1,4 @@
-import { approvalMode } from "./policy.js";
+import { approvalMode, describeAccessPolicy } from "./policy.js";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { bwCommand } from "./bw-resolve.js";
@@ -295,6 +295,23 @@ export function createVaultService(runCommand = runCli, {
   return {
     async getStatus() {
       return { status: await getState() };
+    },
+
+    async describeItemAccess(id, field) {
+      const record = (result) => audit({ tool: "describe_item_access", id, field, result });
+      if (!isValidSecretRef(id, field)) {
+        record("invalid_request");
+        throw new VaultError("invalid_request", "Invalid item id or field.");
+      }
+      let policy;
+      try { policy = await loadAllowlist(); }
+      catch {
+        record("policy_error");
+        throw new VaultError("policy_error", "The secret policy could not be read.");
+      }
+      const description = describeAccessPolicy(policy, id, field, defaultApproval, now());
+      record("described");
+      return { id, field, ...description };
     },
 
     /** Resolve a field without any policy check. Callers must enforce policy themselves. */

@@ -39,7 +39,9 @@ export function createElicitationApprover(server, extra) {
           "",
           describeRequest(request),
           "",
-          "The secret value is never shown to the agent.",
+          request.tool === "get_secret"
+            ? "WARNING: This operation reveals the secret value to the agent and client."
+            : "The secret value is injected server-side and is not returned to the agent.",
           "To allow it, choose \"Approve once\" and press Accept.",
         ].join("\n"),
         requestedSchema: {
@@ -120,6 +122,25 @@ export function createMcpServer({ vault, secretUser }, { approverFactory = creat
     async () => {
       try {
         return json(await vault.listItemMetadata());
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "describe_item_access",
+    {
+      title: "Describe a field's allowed access",
+      description: "Inspect the current policy for a single item and field without fetching its value. Shows raw-read and use-without-reveal permissions, destination prefixes, methods, expiry and approval. Advisory only: actual use still checks remaining uses, approval and live policy.",
+      inputSchema: {
+        id: z.string().describe("Vault item UUID from list_item_metadata."),
+        field: z.string().regex(SECRET_FIELD_PATTERN),
+      },
+    },
+    async ({ id, field }) => {
+      try {
+        return json(await vault.describeItemAccess(id, field));
       } catch (error) {
         return toolError(error);
       }

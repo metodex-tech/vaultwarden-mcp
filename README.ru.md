@@ -178,6 +178,7 @@ node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
 |---|---|---|
 | `vault_status` | `unlocked`, `locked` или `unauthenticated` | — |
 | `list_item_metadata` | `id`, `name`, `type` всех записей | — (без значений) |
+| `describe_item_access(id, field)` | Проверка разрешений без чтения значения | Текущая политика |
 | `get_secret(id, field)` | Значение одного разрешённого поля (`password`, `username`, `totp`, `notes`, `sshPrivateKey`, `sshPublicKey`, `field:<имя>`) | `items` + подтверждение |
 | `use_secret(id, field, request)` | Ответ HTTP-запроса с подставленным `{{secret}}` — замаскированный | `use`: URL, методы, `expiresAt`, `maxUses`, подтверждение |
 
@@ -259,3 +260,5 @@ PR приветствуются — см. [CONTRIBUTING.md](CONTRIBUTING.md). И
 ## Лицензия
 
 [MIT](LICENSE) © metodex-tech. Не связан с Bitwarden, Inc. и проектом Vaultwarden.
+
+[Руководство по безопасной работе помощников с ключницей](docs/operator-workflow.md)

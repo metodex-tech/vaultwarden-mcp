@@ -68,3 +68,43 @@ export function matchAllowedUrl(url, allowedUrls) {
     return target.pathname.startsWith(base);
   });
 }
+
+/**
+ * Describe one policy reference without resolving the vault field. This is
+ * advisory only: the real use call still checks policy, counter and approval.
+ * Never return configured URL queries, fragments, credentials, or unknown data.
+ */
+export function describeAccessPolicy(policy, id, field, fallback = "never", now = Date.now()) {
+  const readable = Array.isArray(policy?.items?.[id]) && policy.items[id].includes(field);
+  const read = { allowed: readable, approval: readable ? approvalMode(policy, "get_secret", undefined, fallback) : null };
+  const rule = getUseRule(policy, id, field);
+  if (!rule) return { read, use: { configured: false, eligibleByPolicy: false, reason: "not_allowed" } };
+  const http = rule.http;
+  const urls = (Array.isArray(http?.allowedUrls) ? http.allowedUrls : []).flatMap((entry) => {
+    try {
+      const u = new URL(entry);
+      if (u.username || u.password || !["https:", "http:"].includes(u.protocol)) return [];
+      if (u.protocol === "http:" && http.allowInsecureHttp !== true) return [];
+      return [u.origin + u.pathname];
+    } catch { return []; }
+  });
+  const validMethods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
+  const methods = http?.methods === undefined ? validMethods
+    : Array.isArray(http.methods) ? validMethods.filter((m) => http.methods.includes(m)) : [];
+  const hasExpiry = rule.expiresAt !== undefined;
+  const expiry = hasExpiry && typeof rule.expiresAt === "string" ? Date.parse(rule.expiresAt) : NaN;
+  const hasLimit = rule.maxUses !== undefined;
+  const limitValid = !hasLimit || (Number.isInteger(rule.maxUses) && rule.maxUses >= 0);
+  let reason = null;
+  if (hasExpiry && (!Number.isFinite(expiry) || expiry <= now)) reason = "grant_expired";
+  else if (!limitValid || rule.maxUses === 0) reason = "grant_exhausted";
+  else if (!urls.length || !methods.length) reason = "not_allowed";
+  return { read, use: {
+    configured: true, eligibleByPolicy: reason === null, reason,
+    approval: approvalMode(policy, "use_secret", rule, fallback),
+    allowedUrlPrefixes: [...new Set(urls)], methods,
+    expiresAt: Number.isFinite(expiry) ? new Date(expiry).toISOString() : null,
+    maxUses: hasLimit && limitValid ? rule.maxUses : null,
+    remainingUses: null,
+  } };
+}

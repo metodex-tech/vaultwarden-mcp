@@ -53,3 +53,10 @@ test("missing elicitation support, timeouts and errors are unavailable", async (
   const timeout = fakeServer({ answer: () => { throw new McpError(ErrorCode.RequestTimeout, "timed out"); } });
   assert.deepEqual(await createElicitationApprover(timeout)(details), { approved: false, reason: "unavailable" });
 });
+
+test("raw-secret approval accurately warns the user about disclosure", async () => {
+  const server = fakeServer({ answer: () => ({ action: "accept", content: { decision: "approve" } }) });
+  await createElicitationApprover(server)({ ...details, tool: "get_secret" });
+  assert.match(server.asked[0].message, /reveals the secret value to the agent and client/);
+  assert.doesNotMatch(server.asked[0].message, /never shown|not returned/);
+});
