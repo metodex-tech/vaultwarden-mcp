@@ -51,6 +51,7 @@ export async function requireApproval(approve, details) {
 }
 
 export function runCli(args, {
+  input,
   executable = process.env.BW_CLI_PATH || "bw",
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES,
@@ -73,7 +74,7 @@ export function runCli(args, {
           env,
           shell: false,
           windowsHide: true,
-          stdio: ["ignore", "pipe", "ignore"],
+          stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"],
         },
       );
     } catch {
@@ -97,6 +98,10 @@ export function runCli(args, {
       finish(new VaultError("cli_timeout", "Bitwarden CLI request timed out."));
     }, timeoutMs);
 
+    if (input !== undefined) {
+      child.stdin.on("error", () => {});
+      child.stdin.end(input);
+    }
     child.stdout.on("data", (chunk) => {
       outputBytes += chunk.length;
       if (outputBytes > maxOutputBytes) {
@@ -143,7 +148,7 @@ export function createCliRunner({ executable, sessionFile, appDataDir, baseEnv =
   } catch {
     // Reported by runCli.
   }
-  return async (args) => {
+  return async (args, input) => {
     const env = { ...baseEnv };
     if (appDataDir) env.BITWARDENCLI_APPDATA_DIR = appDataDir;
     if (sessionFile) {
@@ -158,7 +163,7 @@ export function createCliRunner({ executable, sessionFile, appDataDir, baseEnv =
       if (session) env.BW_SESSION = session;
       else delete env.BW_SESSION;
     }
-    return runCli(args, { executable: executable || baseEnv.BW_CLI_PATH || "bw", env });
+    return runCli(args, { executable: executable || baseEnv.BW_CLI_PATH || "bw", env, input });
   };
 }
 
