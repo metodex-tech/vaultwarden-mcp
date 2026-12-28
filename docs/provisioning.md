@@ -1,10 +1,14 @@
 # Dedicated credential creation (experimental, opt-in)
 
-Use a separate, non-admin Bitwarden/Vaultwarden account with access **only** to a dedicated collection. Do not reuse the read/use MCP session or the human's master password. Collection-level permissions vary by server/client version; validate actual permissions with synthetic items before rollout. A collection may permit more than creation at the underlying CLI level; this MCP exposes only one creation tool, not a storage-level create-only guarantee.
+The default and recommended mode uses a separate, non-admin Bitwarden/Vaultwarden account with access **only** to a dedicated collection. Do not reuse the human's master password. Optional single-account mode is described below. Collection-level permissions vary by server/client version; validate actual permissions with synthetic items before rollout. A collection may permit more than creation at the underlying CLI level; this MCP exposes only one creation tool, not a storage-level create-only guarantee.
 
 This is a separate stdio entry point: `node src/provision-server.js`. No HTTP listener, raw-read, update, delete, arbitrary shell or arbitrary collection selection. Existing MCP server is unchanged. The operator owns the policy and state directory. Restrict these paths and the CLI identity directory/session to the dedicated operating-system account. Never put session keys in Git, command args, shell history or tool output.
 
-Required environment: `VW_PROVISION_POLICY`, `VW_PROVISION_SESSION_FILE`, `VW_PROVISION_APPDATA_DIR`, `VW_PROVISION_STATE_DIR`, optional `VW_PROVISION_AUDIT_LOG`. Absolute, distinct paths only. CLI must be authenticated and unlocked as the dedicated user; status server URL and user UUID are verified before any write.
+Required environment: `VW_PROVISION_POLICY`, `VW_PROVISION_SESSION_FILE`, `VW_PROVISION_APPDATA_DIR`, `VW_PROVISION_STATE_DIR`, optional `VW_PROVISION_AUDIT_LOG`. Absolute paths only. CLI must be authenticated and unlocked as the explicitly configured user; status server URL and user UUID are verified before any write.
+
+### Explicit single-account mode
+
+If the owner chooses one account, set `VW_PROVISION_IDENTITY_MODE=existing-owner` and point `VW_PROVISION_APPDATA_DIR` and `VW_PROVISION_SESSION_FILE` at the **same** existing CLI profile/session as `BITWARDENCLI_APPDATA_DIR` and `VW_SESSION_FILE`. State must be separate. Defaults still refuse identity sharing. No second user, password, API token, or invitation is needed. The CLI identity has its existing broad underlying rights, so collection containment is enforced by the trusted provisioning code and policy, not by Vaultwarden ACLs. Do not expose the runner or mount its profile/session in any agent-accessible workspace. Never change existing read/use grants. Verify the configured owner UUID, target collection, and real acceptance before exposing the separate stdio entry point.
 
 Example policy (synthetic identifiers):
 

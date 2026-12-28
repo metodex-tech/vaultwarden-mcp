@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-test("dedicated stdio tool: create, replay, secret not in stdout/stderr, existing read tools absent", async (t) => {
+for (const mode of ["separate", "existing-owner"]) test("stdio tool: create, replay, no secret output or read tools (" + mode + ")", async (t) => {
  const dir = await mkdtemp(join(tmpdir(), "mcp-provision-"));
  const appdata = join(dir, "bw"); const state = join(dir, "state");
  await mkdir(appdata); await mkdir(state);
@@ -25,7 +25,8 @@ test("dedicated stdio tool: create, replay, secret not in stdout/stderr, existin
  const cli = fileURLToPath(new URL("../fixtures/mock-provision-bw.js",import.meta.url));
  const child=spawn(process.execPath,[entry],{env:{...process.env,BW_CLI_PATH:cli,
   VW_PROVISION_POLICY:policy,VW_PROVISION_SESSION_FILE:session,VW_PROVISION_APPDATA_DIR:appdata,
-  VW_PROVISION_STATE_DIR:state},stdio:["pipe","pipe","pipe"],windowsHide:true});
+  VW_PROVISION_STATE_DIR:state,
+  ...(mode === "existing-owner" ? {VW_PROVISION_IDENTITY_MODE:mode, BITWARDENCLI_APPDATA_DIR:appdata, VW_SESSION_FILE:session} : {})},stdio:["pipe","pipe","pipe"],windowsHide:true});
  t.after(()=>child.kill());
  let stderr="",stdout=""; child.stderr.setEncoding("utf8").on("data",c=>stderr+=c);
  child.stdout.setEncoding("utf8").on("data",c=>stdout+=c);
