@@ -11,6 +11,7 @@ const profileSchema = z.strictObject({
   name: z.string().min(1).max(120),
   username: z.string().min(1).max(120),
   hiddenFields: z.array(fieldName).max(8).default([]),
+  hiddenFieldLengths: z.record(fieldName, z.union([z.literal(32), z.literal(64)])).default({}),
 });
 const schema = z.strictObject({
   serverUrl: z.url().refine(s => {
@@ -34,14 +35,15 @@ export function validateProvisionPolicy(value) {
   const policy = p.data;
   const profiles = Object.values(policy.services);
   if (new Set(profiles.map(x => x.name)).size !== profiles.length ||
-      profiles.some(x => new Set(x.hiddenFields).size !== x.hiddenFields.length)) {
+      profiles.some(x => new Set(x.hiddenFields).size !== x.hiddenFields.length ||
+        Object.keys(x.hiddenFieldLengths).some(k => !x.hiddenFields.includes(k)))) {
     throw fail("policy_error", "Duplicate credential name or field.");
   }
   return policy;
 }
 const normalized = s => typeof s === "string" ? s.replace(/\/$/, "") : "";
-const secret = () => randomBytes(32).toString("hex");
-const validSecret = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const secret = (length = 64) => randomBytes(length / 2).toString("hex");
+const validSecret = (value, length = 64) => typeof value === "string" && value.length === length && /^[a-f0-9]+$/.test(value);
 
 export function createProvisioner({ runCommand, loadPolicy, stateDir, audit = () => {} }) {
   // A trusted operator provisions and protects stateDir. No path comes from the agent.
@@ -91,7 +93,7 @@ export function createProvisioner({ runCommand, loadPolicy, stateDir, audit = ()
             (item.fields ?? []).length !== spec.hiddenFields.length ||
             spec.hiddenFields.some(name => {
               const f = (item.fields ?? []).filter(x => x?.name === name && x.type === 1);
-              return f.length !== 1 || !validSecret(f[0].value) ||
+              return f.length !== 1 || !validSecret(f[0].value, spec.hiddenFieldLengths[name] ?? 64) ||
                 (expectedSecrets && f[0].value !== expectedSecrets.fields.find(e => e.name === name).value);
             }) || (expectedSecrets && item.login.password !== expectedSecrets.login.password)) {
           throw fail("verify_failed", "Vault item did not match the configured credential.");
@@ -120,7 +122,7 @@ export function createProvisioner({ runCommand, loadPolicy, stateDir, audit = ()
         type: 1, name: spec.name, organizationId: p.organizationId,
         collectionIds: [p.collectionId], notes: "MCP provisioning: " + marker,
         login: { username: spec.username, password: secret(), uris: [] },
-        fields: spec.hiddenFields.map(name => ({ name, type: 1, value: secret() })),
+        fields: spec.hiddenFields.map(name => ({ name, type: 1, value: secret(spec.hiddenFieldLengths[name] ?? 64) })),
       };
       // Encoded JSON is still sensitive; stdin only. Never emit CLI output or errors.
       const encoded = Buffer.from(JSON.stringify(item), "utf8").toString("base64");

@@ -119,3 +119,14 @@ test("bad policy and corrupt journal are rejected", async () => {
   await assert.rejects(f.provision()("sample"));
   assert.equal(f.items.length, 0);
 });
+
+test("service policy can require 32-character key without weakening DB password", async () => {
+  const f = await fixture();
+  f.policy.services.sample.hiddenFieldLengths = { ENCRYPTION_KEY: 32 };
+  assert.equal((await f.provision()("sample")).status, "created");
+  assert.match(f.items[0].login.password, /^[a-f0-9]{64}$/);
+  assert.match(f.items[0].fields[0].value, /^[a-f0-9]{32}$/);
+  assert.equal((await f.provision()("sample")).status, "existing");
+  f.policy.services.sample.hiddenFieldLengths = { OTHER: 32 };
+  await assert.rejects(f.provision()("sample"), {code:"policy_error"});
+});
