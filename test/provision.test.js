@@ -23,7 +23,8 @@ async function fixture() {
     calls.push(args);
     if (args[0] === "status") return JSON.stringify(f.status);
     if (args[0] === "sync") { if (f.syncFailure) throw Error("secret-shaped-error"); return "ok"; }
-    if (args[0] === "list") return JSON.stringify(f.items);
+    if (args[0] === "list" && args[1] === "collections") return JSON.stringify([{id:collectionId,organizationId}]);
+    if (args[0] === "list") { assert.deepEqual(args,["list","items","--search",policy.services.sample.name,"--collectionid",collectionId,"--raw"]); return JSON.stringify(f.items); }
     if (args[0] === "get") {
       const item = structuredClone(f.items.find(i => i.id === args[2]));
       if (f.readbackFailure) item.login.password = "invalid";

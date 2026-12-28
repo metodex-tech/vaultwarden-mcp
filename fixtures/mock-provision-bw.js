@@ -5,6 +5,7 @@ const data = join(process.env.BITWARDENCLI_APPDATA_DIR, "fixture.json");
 const fixture = JSON.parse(readFileSync(data, "utf8"));
 if (cmd === "status") console.log(JSON.stringify(fixture.status));
 else if (cmd === "sync") console.log("ok");
+else if (cmd === "list" && sub === "collections") console.log(JSON.stringify([{id:"33333333-3333-3333-3333-333333333333",organizationId:"22222222-2222-2222-2222-222222222222"}]));
 else if (cmd === "list") console.log(JSON.stringify(fixture.items));
 else if (cmd === "get" && sub === "item") console.log(JSON.stringify(fixture.items.find(i => i.id === arg)));
 else if (cmd === "create" && sub === "item") {

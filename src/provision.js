@@ -68,7 +68,12 @@ export function createProvisioner({ runCommand, loadPolicy, stateDir, audit = ()
 
       // A fresh sync is mandatory: a stale list cannot establish absence.
       await runCommand(["sync"]);
-      const list = parse(await runCommand(["list", "items", "--raw"]));
+      const collections = parse(await runCommand(["list", "collections", "--organizationid", p.organizationId, "--raw"]));
+      if (!Array.isArray(collections) || collections.filter(c => c?.id === p.collectionId &&
+          c.organizationId === p.organizationId).length !== 1) {
+        throw fail("collection_mismatch", "Configured vault collection is not verified.");
+      }
+      const list = parse(await runCommand(["list", "items", "--search", spec.name, "--collectionid", p.collectionId, "--raw"]));
       if (!Array.isArray(list)) throw fail("invalid_cli_response", "Unexpected vault list.");
       const markerFile = join(stateDir, service + ".json");
       let marker;
