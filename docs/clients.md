@@ -6,7 +6,7 @@ The easiest way is to let the CLI print the snippet:
 node src/cli.js config <client> --data-dir <data dir from init>
 ```
 
-Clients: `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`, `generic`. The output says which file to put it in.
+Use `generic` for any compatible client using the common `mcpServers` JSON format. Client-specific adapters are `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode`, and `codex`; the output says which file to put it in. The server uses MCP stdio or Streamable HTTP, not a particular model provider.
 
 | `--launch` | The client runs | Use when |
 |---|---|---|
