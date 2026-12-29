@@ -110,10 +110,10 @@ API-ключ (`client_id` + `client_secret`) показывается **толь
 **5. Подключите ИИ-клиент**
 
 ```bash
-node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
+node src/cli.js config generic --data-dir ~/.config/vaultwarden-mcp
 ```
 
-Вместо `claude-desktop` — `copilot`, `claude-code`, `cursor`, `vscode` или `codex` (в Windows: `--data-dir "$HOME\.config\vaultwarden-mcp"`).
+Для конкретного клиента вместо `generic` укажите `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode` или `codex` (в Windows: `--data-dir "$HOME\.config\vaultwarden-mcp"`). См. [настройку клиентов](docs/clients.md).
 
 ✅ Печатает JSON-фрагмент и файл, куда его вставить. Вставьте и **перезапустите клиент**. Другие клиенты и форматы: [docs/clients.md](docs/clients.md).
 

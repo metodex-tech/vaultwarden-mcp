@@ -110,10 +110,10 @@ API key (`client_id` + `client_secret`): it is shown **only in the web vault**. 
 **5. Connect your AI client**
 
 ```bash
-node src/cli.js config claude-desktop --data-dir ~/.config/vaultwarden-mcp
+node src/cli.js config generic --data-dir ~/.config/vaultwarden-mcp
 ```
 
-Replace `claude-desktop` with `copilot`, `claude-code`, `cursor`, `vscode` or `codex` (on Windows use `--data-dir "$HOME\.config\vaultwarden-mcp"`).
+For a specific client, choose `copilot`, `claude-desktop`, `claude-code`, `cursor`, `vscode` or `codex` instead of `generic` (on Windows use `--data-dir "$HOME\.config\vaultwarden-mcp"`). See [client setup](docs/clients.md).
 
 ✅ Prints a JSON snippet and the file it goes into. Paste it there and **restart the client**. More clients and formats: [docs/clients.md](docs/clients.md).
 

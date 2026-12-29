@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Documentation
+
+- Added a provider-neutral repository guide, generic MCP client setup and contribution checks for AI-tool co-author trailers in new PR commits. No runtime changes.
+
 ## [0.3.2] - 2026-12-03
 
 ### Changed

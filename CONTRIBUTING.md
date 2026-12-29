@@ -2,6 +2,8 @@
 
 Thanks for helping! Bug reports, docs fixes, client config recipes and code are all welcome.
 
+For a provider-neutral development entry point, including AI-assisted workflows, see [AGENTS.md](AGENTS.md). Use the same tests and security rules regardless of development tool.
+
 ## Ground rules
 
 - **Security first.** This server stands between AI agents and a password vault. Any change that could reveal a secret value (in a tool result, error message, log line, or audit entry), weaken default-deny, or make a check fail open will not be merged. When in doubt, fail closed.
@@ -42,6 +44,7 @@ Layout:
 3. Update docs (`README.md`, `docs/`) and `CHANGELOG.md` under *Unreleased*. If you change the English README, mention it in the PR so `README.ru.md` can be updated too.
 4. `npm run lint && npm test` must pass.
 5. Use [Conventional Commits](https://www.conventionalcommits.org/) style messages (`feat:`, `fix:`, `docs:` …).
+6. Preserve genuine human authorship and co-authorship. AI tool names are not Git co-author identities; a PR check detects recognized AI co-author trailers in new commits. This does not rewrite existing commits or remove contributor credit.
 
 ## Releasing (maintainers)
 
